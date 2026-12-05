@@ -69,7 +69,7 @@ pub(crate) enum Rule {
     Reference,
 }
 
-fn attribute(field: &str) -> String {
+pub(crate) fn attribute(field: &str) -> String {
     let key = format!("{NAMESPACE}::validation.attributes.{field}");
     if translation::has(&key) {
         translation::trans(&key)
@@ -363,8 +363,23 @@ impl Input {
         }
     }
 
-    /// Runs `rules` on `field` of every item of the list `list` (`tiers.*.name`).
+    /// Reads a top-level object field as the list of its values, in order (PHP's
+    /// `array_values`): a JSON object is an array to PHP, so `{"0": "jazz"}` is a list there.
+    pub(crate) fn listed(&mut self, field: &str) {
+        if let Some(value) = self.values.get_mut(field)
+            && let Value::Object(map) = value
+        {
+            *value = Value::Array(std::mem::take(map).into_iter().map(|(_, item)| item).collect());
+        }
+    }
+
+    /// Runs `rules` on `field` of every item of the list `list` (`tiers.*.name`). A list that
+    /// already failed its own rules (too long, not a list) is not walked: its size is the
+    /// client's, and one error says enough.
     pub(crate) fn each(&mut self, list: &str, field: Option<&str>, rules: &[Rule]) {
+        if self.failed(list) {
+            return;
+        }
         let count = match at(&self.values, list) {
             Some(Value::Array(items)) => items.len(),
             _ => return,
@@ -494,16 +509,21 @@ impl Input {
     }
 
     /// Flags duplicates in a list field (Laravel's `distinct` on `list.*`): every item another
-    /// item equals, the first one too.
+    /// item equals, the first one too. A list that already failed its own rules (its `max`) is
+    /// not scanned, and the scan is one counting pass, so a huge body costs linear time.
     pub(crate) fn distinct(&mut self, list: &str) {
+        if self.failed(list) {
+            return;
+        }
         let Some(Value::Array(items)) = at(&self.values, list).cloned() else {
             return;
         };
+        let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for item in &items {
+            *counts.entry(item.to_string()).or_default() += 1;
+        }
         for (index, item) in items.iter().enumerate() {
-            let repeated = items
-                .iter()
-                .enumerate()
-                .any(|(other, value)| other != index && value == item);
+            let repeated = counts.get(&item.to_string()).is_some_and(|count| *count > 1);
             if repeated {
                 let path = format!("{list}.{index}");
                 if !self.failed(&path) {
@@ -547,6 +567,24 @@ impl Invalid {
         Self {
             errors: vec![(field.to_owned(), vec![text])],
         }
+    }
+
+    /// The framework validator's errors, in its order.
+    pub(crate) fn of_framework(invalid: &laravel::validation::InvalidInput) -> Self {
+        let errors = match serde_json::to_value(invalid) {
+            Ok(Value::Object(map)) => map
+                .into_iter()
+                .map(|(field, messages)| {
+                    let messages = match messages {
+                        Value::Array(items) => items.iter().filter_map(scalar_text).collect(),
+                        other => scalar_text(&other).into_iter().collect(),
+                    };
+                    (field, messages)
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        Self { errors }
     }
 
     /// The `422` body.

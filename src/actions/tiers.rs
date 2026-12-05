@@ -99,7 +99,13 @@ impl CreateTier {
             .hidden(data.hidden)
             .position(position)
             .await
-            .map_err(|_| EventsError::tier_key_taken("tier_key_taken", &key))?;
+            .map_err(|error| {
+                if laravel::db::is_unique_violation(&error) {
+                    EventsError::tier_key_taken("tier_key_taken", &key)
+                } else {
+                    EventsError::from(error)
+                }
+            })?;
         TierCreated {
             tier: tier.clone(),
             actor: actor.cloned(),

@@ -23,6 +23,8 @@ mod config;
 mod editing;
 #[path = "features/fake.rs"]
 mod fake;
+#[path = "features/hardening.rs"]
+mod hardening;
 #[path = "features/http.rs"]
 mod http;
 #[path = "features/http_writes.rs"]

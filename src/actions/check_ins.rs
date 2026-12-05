@@ -42,6 +42,15 @@ async fn write(
     by: Option<&ModelRef>,
     code_hash: Option<&str>,
 ) -> Result<CheckInResult, EventsError> {
+    // An attendee whose row is gone isn't let in (the PHP `CheckInWriter::attendee`).
+    if crate::hosts::Hosts::current()
+        .await
+        .load_attendee(&rsvp.attendee())
+        .await?
+        .is_none()
+    {
+        return Err(EventsError::not_found_rsvp());
+    }
     let guests = guests.unwrap_or(rsvp.guests);
     if guests < 0 || guests > rsvp.guests {
         return Err(EventsError::guest_count(0, rsvp.guests));

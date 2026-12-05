@@ -23,3 +23,5 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   `events:repair`, `events:geocode`, `events:doctor` and `events:install` commands.
 - The opt-in JSON API (`EVENTS_ROUTES`) with the PHP twin's routes, validation, errors and
   resources, and `EventsFake` for tests.
+- `Event::poster()`, `Event::poster_url()`, `Event::category()` and
+  `EventInvitation::expires_at()`, the PHP model reads.

@@ -474,6 +474,15 @@ impl EventsConfig {
             .unwrap_or_else(|| "UTC".to_owned())
     }
 
+    /// The app's zone (`APP_TIMEZONE`), UTC when unset or unknown: the index reads a filter date
+    /// without `tz` in it, as PHP reads it in `app.timezone`.
+    #[must_use]
+    pub fn app_zone(&self) -> String {
+        Some(self.app_timezone.clone())
+            .filter(|zone| is_valid_zone(zone))
+            .unwrap_or_else(|| "UTC".to_owned())
+    }
+
     /// A venue's zone when none is given.
     #[must_use]
     pub fn venue_timezone(&self) -> Option<String> {
@@ -661,7 +670,7 @@ impl EventsConfig {
     ///
     /// # Errors
     ///
-    /// When the value is no JSON object of status lists.
+    /// When the value is no JSON object of status lists, or names a notice type that doesn't exist.
     pub fn audiences(&self) -> Result<BTreeMap<String, Vec<RsvpStatus>>, ConfigError> {
         let mut audiences = BTreeMap::new();
         if self.notifications_audiences.trim().is_empty() {
@@ -676,6 +685,14 @@ impl EventsConfig {
         };
         for (kind, statuses) in map {
             let key = format!("events.notifications.audiences.{kind}");
+            // A misspelt type would silently keep its default audience.
+            if !crate::notices::NOTICE_TYPES.contains(&kind.as_str()) {
+                return Err(ConfigError::invalid(
+                    &key,
+                    &kind,
+                    crate::notices::NOTICE_TYPES.join(", "),
+                ));
+            }
             let list = statuses
                 .as_array()
                 .ok_or_else(|| ConfigError::invalid(&key, &statuses, "a list of RSVP statuses"))?;

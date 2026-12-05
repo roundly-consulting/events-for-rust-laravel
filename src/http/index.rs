@@ -135,7 +135,7 @@ async fn conditions(
                     .ok_or_else(|| invalid("date"))?;
                 filters.date = Some(parsed);
             }
-            "category" => filters.category = Some(joined(&value)),
+            "category" => filters.categories = value.texts(),
             "labels" => filters.labels = value.texts(),
             "organizer" => filters.organizer = Some(organizer(&joined(&value), hosts)?),
             "venue" => {
@@ -166,9 +166,6 @@ async fn conditions(
             // `mine` is read by the request, `near` before the others; unknown keys are the
             // query builder's to refuse.
             _ => continue,
-        }
-        if name == "category" {
-            filters.category = filters.category.filter(|category| !category.is_empty());
         }
         push(&name, visibility::filter_condition(&filters).await?);
     }
@@ -281,7 +278,7 @@ pub(crate) async fn query(
         Some((latitude, longitude, km)) => {
             let venues = venues_near(latitude, longitude, km).await?;
             let ids: Vec<i64> = venues.iter().map(|venue| venue.id).collect();
-            conditions.push(("near".to_owned(), Event::venue_id.is_in(ids.clone())));
+            conditions.push(("near".to_owned(), visibility::at_venues(&ids)));
             Some(ids)
         }
         None => None,

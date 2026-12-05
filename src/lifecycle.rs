@@ -383,6 +383,22 @@ pub(crate) async fn applied(event: i64, history: i64) {
     .await;
 }
 
+/// Drops the notes of transitions that were rolled back.
+pub(crate) async fn discard(histories: &[i64]) {
+    if histories.is_empty() {
+        return;
+    }
+    with_notes(|notes| notes.discard(histories)).await;
+}
+
+impl Notes {
+    fn discard(&mut self, histories: &[i64]) {
+        for history in histories {
+            self.applied.remove(history);
+        }
+    }
+}
+
 pub(crate) async fn forget(event: i64) {
     with_notes(|notes| notes.current.remove(&event)).await;
 }
@@ -408,4 +424,26 @@ pub(crate) async fn pull(event: i64, history: Option<i64>) -> TransitionNote {
     })
     .await
     .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod notes_tests {
+    use super::{Notes, TransitionNote};
+
+    #[test]
+    fn a_rolled_back_transition_leaves_no_note_behind() {
+        let mut notes = Notes::default();
+        for history in [7, 8] {
+            notes.applied.insert(
+                history,
+                TransitionNote {
+                    silent: true,
+                    ..TransitionNote::default()
+                },
+            );
+        }
+        notes.discard(&[7, 99]);
+        assert!(!notes.applied.contains_key(&7));
+        assert!(notes.applied.get(&8).is_some_and(|note| note.silent));
+    }
 }

@@ -70,11 +70,13 @@ pub(crate) struct SeatBook {
 }
 
 impl SeatBook {
-    /// Locks the event, then its ticket types in key order.
+    /// Locks the event, then its live ticket types in key order (a deleted one sells nothing;
+    /// its counters still move by id).
     pub(crate) async fn open(event: i64, allow_trashed: bool) -> Result<Self, EventsError> {
         let event = lock_event(event, allow_trashed).await?;
         let tiers = AdmissionTier::query()
             .filter(AdmissionTier::event_id.eq(event.id))
+            .filter(AdmissionTier::live())
             .order_by(AdmissionTier::id.asc())
             .lock_for_update()
             .get()

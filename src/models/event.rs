@@ -17,7 +17,7 @@ use crate::time;
 ///
 /// Events are soft-deleted. `Event::query()` sees every row, trashed ones included; filter with
 /// [`Event::live`] (the PHP default) or [`Event::only_trashed`]. Write events through the API
-/// (`events().await?.create(…)`): it resolves the schedule, keeps the counters and dispatches the
+/// (`events().create(…).await?`): it resolves the schedule, keeps the counters and dispatches the
 /// domain events. A direct `create!` still gets its uuid, local days and slugs.
 // The PHP twin's boolean columns, one field each.
 #[allow(clippy::struct_excessive_bools)]
@@ -273,6 +273,39 @@ impl Event {
     #[must_use]
     pub fn is_full(&self) -> bool {
         self.capacity.is_some_and(|capacity| self.seats_taken >= capacity)
+    }
+
+    /// The poster (the PHP `$event->poster()`): the first media in the configured poster bucket.
+    ///
+    /// # Errors
+    ///
+    /// When media-library can't read the bucket.
+    pub async fn poster(&self) -> Result<Option<media_library_for_rust_laravel::Media>, crate::EventsError> {
+        let bucket = crate::EventsConfig::current().poster_bucket;
+        media_library_for_rust_laravel::ModelMedia::new(self.reference())
+            .first(&bucket)
+            .await
+            .map_err(|error| crate::EventsError::Framework(laravel::Error::from(error)))
+    }
+
+    /// The poster's URL in `variant` (the PHP `$event->posterUrl()`): `None` the original, a
+    /// variant not generated yet falls back to it; without a poster, the configured fallback.
+    ///
+    /// # Errors
+    ///
+    /// None today; the `Result` keeps the read in step with [`Event::poster`].
+    pub async fn poster_url(&self, variant: Option<&str>) -> Result<Option<String>, crate::EventsError> {
+        Ok(crate::posters::url(self, variant.unwrap_or_default()).await)
+    }
+
+    /// The category (the PHP `$event->category()`): its one tag of the `events:category` type.
+    ///
+    /// # Errors
+    ///
+    /// When tags can't read the event's tags.
+    pub async fn category(&self) -> Result<Option<tags_for_rust_laravel::Tag>, crate::EventsError> {
+        let tags = crate::actions::tags::of_type(self, crate::enums::EventTagType::Category.as_str()).await?;
+        Ok(tags.into_iter().next())
     }
 
     /// The event with `uuid`, live or trashed; a malformed uuid finds nothing without a query.

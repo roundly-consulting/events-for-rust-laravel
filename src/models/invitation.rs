@@ -64,6 +64,25 @@ impl EventInvitation {
         self.status == InvitationStatus::Pending
     }
 
+    /// When the invitation lapses (the PHP `expiresAt()`): the event's start, `None` while the
+    /// event is postponed (no date yet) or gone.
+    ///
+    /// # Errors
+    ///
+    /// On a database failure, or an event status the lifecycle doesn't know.
+    pub async fn expires_at(&self) -> Result<Option<Timestamp>, crate::EventsError> {
+        match Event::query().find(self.event_id).await? {
+            Some(event) => Self::expiry_of(&event),
+            None => Ok(None),
+        }
+    }
+
+    /// When an invitation to `event` lapses.
+    pub(crate) fn expiry_of(event: &Event) -> Result<Option<Timestamp>, crate::EventsError> {
+        let phase = crate::lifecycle::phase_of(event.status.as_deref())?;
+        Ok((phase != crate::enums::EventPhase::Postponed).then_some(event.starts_at))
+    }
+
     /// Whether the invitation still lets its invitee in: pending or accepted.
     #[must_use]
     pub fn is_live(&self) -> bool {

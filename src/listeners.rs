@@ -34,7 +34,10 @@ async fn fresh(event: &Event) -> Result<Option<Event>, EventsError> {
     Ok(Event::query().find(event.id).await?)
 }
 
-/// Registers the listeners.
+/// Registers the listeners. Transitioning runs inside the transaction (its error rolls it back);
+/// transitioned turns the lifecycle's event into the package's, as PHP's `OnEventTransitioned`.
+/// The notice listeners (PHP's `SendEventNotifications`) run after the commit and only report
+/// their failures.
 pub(crate) fn register(app: &mut Registrar) {
     app.events()
         .listen_at_dispatch(
@@ -48,20 +51,20 @@ pub(crate) fn register(app: &mut Registrar) {
             },
         )
         .listen(async |sent: Dispatched<InvitationSent>| -> laravel::Result<()> {
-            invited(&sent).await.map_err(framework)
+            invited(&sent).await.map_or_else(settle, Ok)
         })
         .listen(async |published: Dispatched<EventPublished>| -> laravel::Result<()> {
             crate::actions::invitations::send_drafts(published.event.id)
                 .await
                 .map(|_| ())
-                .map_err(framework)
+                .map_or_else(settle, Ok)
         })
         .listen(
             async |confirmed: Dispatched<AttendeeConfirmed>| -> laravel::Result<()> {
                 notices::send_to_rsvp("confirmed", &confirmed.rsvp)
                     .await
                     .map(|_| ())
-                    .map_err(framework)
+                    .map_or_else(settle, Ok)
             },
         )
         .listen(async |promoted: Dispatched<AttendeePromoted>| -> laravel::Result<()> {
@@ -71,10 +74,10 @@ pub(crate) fn register(app: &mut Registrar) {
             notices::send_to_rsvp("waitlist_promoted", &promoted.rsvp)
                 .await
                 .map(|_| ())
-                .map_err(framework)
+                .map_or_else(settle, Ok)
         })
         .listen(async |updated: Dispatched<EventUpdated>| -> laravel::Result<()> {
-            changed(&updated).await.map_err(framework)
+            changed(&updated).await.map_or_else(settle, Ok)
         })
         .listen(async |postponed: Dispatched<EventPostponed>| -> laravel::Result<()> {
             if postponed.silent {
@@ -86,7 +89,7 @@ pub(crate) fn register(app: &mut Registrar) {
             };
             tell("postponed", &postponed.event, postponed.actor.as_ref(), &[], data)
                 .await
-                .map_err(framework)
+                .map_or_else(settle, Ok)
         })
         .listen(
             async |rescheduled: Dispatched<EventRescheduled>| -> laravel::Result<()> {
@@ -100,7 +103,7 @@ pub(crate) fn register(app: &mut Registrar) {
                 };
                 tell("rescheduled", &rescheduled.event, rescheduled.actor.as_ref(), &[], data)
                     .await
-                    .map_err(framework)
+                    .map_or_else(settle, Ok)
             },
         )
         .listen(async |cancelled: Dispatched<EventCancelled>| -> laravel::Result<()> {
@@ -119,7 +122,7 @@ pub(crate) fn register(app: &mut Registrar) {
                 data,
             )
             .await
-            .map_err(framework)
+            .map_or_else(settle, Ok)
         })
         .listen(async |moved: Dispatched<EventMovedOnline>| -> laravel::Result<()> {
             if moved.silent {
@@ -133,8 +136,17 @@ pub(crate) fn register(app: &mut Registrar) {
                 NoticeData::default(),
             )
             .await
-            .map_err(framework)
+            .map_or_else(settle, Ok)
         });
+}
+
+/// An after-commit listener's failure: the write it follows is already committed, so the error is
+/// reported and the caller still gets its result. Failing it would answer an error for a done
+/// write, and the client's retry would repeat or be refused.
+#[allow(clippy::unnecessary_wraps)] // The listener's own return type.
+fn settle(error: EventsError) -> laravel::Result<()> {
+    laravel::report(framework(error));
+    Ok(())
 }
 
 async fn tell(

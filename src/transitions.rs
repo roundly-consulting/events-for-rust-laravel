@@ -1,6 +1,8 @@
 //! Moving an event through its lifecycle (the PHP `EventTransitions`, `OnEventTransitioning` and
 //! `OnEventTransitioned`).
 
+use std::sync::{Mutex, PoisonError};
+
 use laravel::model::Model;
 use laravel::time::Timestamp;
 use lifecycle_for_rust_laravel::data::{Payload, TransitionResult};
@@ -50,7 +52,12 @@ pub(crate) async fn apply(
 ) -> Result<TransitionResult, EventsError> {
     lifecycle::compiled()?;
     let transition = transition.to_owned();
-    seats::transaction(async move || {
+    // The history rows each attempt noted: a rolled-back attempt (a retried deadlock, a failed
+    // commit) never reaches the transitioned listener that takes its note, so it's dropped here.
+    let noted = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let attempts = std::sync::Arc::clone(&noted);
+    let outcome = seats::transaction(async move || {
+        let noted = std::sync::Arc::clone(&attempts);
         let mut locked = seats::lock_event(event, false).await?;
         let reschedule = matches!(before, Before::Move { .. });
         lifecycle::put(
@@ -68,11 +75,22 @@ pub(crate) async fn apply(
             && !result.replayed
         {
             lifecycle::applied(event, result.record.id).await;
+            noted
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(result.record.id);
         }
         lifecycle::forget(event).await;
         outcome
     })
-    .await
+    .await;
+    let kept = outcome.as_ref().ok().map(|result| result.record.id);
+    let stale: Vec<i64> = std::mem::take(&mut *noted.lock().unwrap_or_else(PoisonError::into_inner))
+        .into_iter()
+        .filter(|history| Some(*history) != kept)
+        .collect();
+    lifecycle::discard(&stale).await;
+    outcome
 }
 
 async fn run(

@@ -407,6 +407,12 @@ impl GeocodeVenue {
     }
 }
 
+/// How long a rate-limited geocode waits: what the provider asked, at least a second and at most
+/// a day (an absurd `retry_after` would overflow the delay).
+fn retry_delay(seconds: u64) -> i64 {
+    i64::try_from(seconds).unwrap_or(i64::MAX).clamp(1, 86_400)
+}
+
 fn geolocation_error(error: geolocation_for_rust_laravel::GeolocationError) -> EventsError {
     EventsError::lift(laravel::Error::from(error))
 }
@@ -424,7 +430,12 @@ pub(crate) struct GeocodeVenueJob {
 #[job]
 impl GeocodeVenueJob {
     async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
-        let Some(venue) = Venue::query().find(self.venue_id).await? else {
+        let Some(venue) = Venue::query()
+            .filter(Venue::id.eq(self.venue_id))
+            .filter(Venue::live())
+            .first()
+            .await?
+        else {
             return Ok(());
         };
         match GeocodeVenue.execute(&venue, self.force, None).await {
@@ -435,13 +446,24 @@ impl GeocodeVenueJob {
                     ..
                 }) = error.downcast_ref::<geolocation_for_rust_laravel::GeolocationError>()
                 {
-                    let seconds = i64::try_from(*retry_after_seconds).unwrap_or(i64::MAX).max(1);
-                    attempt.release(seconds.seconds());
+                    attempt.release(retry_delay(*retry_after_seconds).seconds());
                     return Ok(());
                 }
                 Err(error)
             }
             Err(error) => Err(crate::error::framework(error)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::retry_delay;
+
+    #[test]
+    fn a_rate_limit_waits_between_a_second_and_a_day() {
+        assert_eq!(retry_delay(0), 1);
+        assert_eq!(retry_delay(90), 90);
+        assert_eq!(retry_delay(u64::MAX), 86_400);
     }
 }

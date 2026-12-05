@@ -279,7 +279,9 @@ pub(crate) async fn send(
         };
         match outcome {
             Ok(_) => count += 1,
-            Err(error) => tracing::error!("events: queueing the [{kind}] notice failed: {error}"),
+            // One recipient's queue failure doesn't stop the rest; it's reported, as PHP's
+            // `Notifier::send` reports it.
+            Err(error) => laravel::report(error),
         }
     }
     Ok(count)
@@ -654,8 +656,7 @@ async fn deliver(job: SendEventNoticeJob) -> Result<(), EventsError> {
     };
     let mut notice = render(&job.kind, &event, &recipient, &context, &locale);
     notice.email = attendee.email();
-    if let Err(error) = channel().await.deliver(&notice).await {
-        tracing::error!("events: delivering the [{}] notice failed: {error}", job.kind);
-    }
-    Ok(())
+    // A failed delivery fails the job, so the queue retries it (and reports the last failure),
+    // as PHP's queued notification does.
+    channel().await.deliver(&notice).await
 }

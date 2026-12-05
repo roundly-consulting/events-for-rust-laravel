@@ -123,7 +123,11 @@ pub fn status(event: &Event, phase: EventPhase) -> &'static str {
 async fn location(event: &Event, url: Option<&str>, config: &EventsConfig) -> Result<Value, EventsError> {
     let mut places = Vec::new();
     if let Some(id) = event.venue_id
-        && let Some(venue) = Venue::query().find(id).await?
+        && let Some(venue) = Venue::query()
+            .filter(Venue::id.eq(id))
+            .filter(Venue::live())
+            .first()
+            .await?
     {
         places.push(place(&venue));
     }

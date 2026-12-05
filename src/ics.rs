@@ -138,7 +138,13 @@ async fn vevent(event: &Event, viewer: Option<&ModelRef>) -> Result<Vec<String>,
         lines.push(format!("DESCRIPTION:{}", escape(&description)));
     }
     let venue = match event.venue_id {
-        Some(id) => Venue::query().find(id).await?,
+        Some(id) => {
+            Venue::query()
+                .filter(Venue::id.eq(id))
+                .filter(Venue::live())
+                .first()
+                .await?
+        }
         None => None,
     };
     let location = match &venue {

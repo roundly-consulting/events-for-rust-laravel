@@ -157,6 +157,8 @@ pub struct Filters {
     pub near: Option<(f64, f64, f64)>,
     /// In this category (or one below it).
     pub category: Option<String>,
+    /// In any of these categories (or one below them): the API's `filter[category]=a,b`.
+    pub categories: Vec<String>,
     /// Carrying this label.
     pub label: Option<String>,
     /// Carrying all of these labels.
@@ -218,12 +220,19 @@ pub async fn filter_condition(filters: &Filters) -> Result<Condition, EventsErro
             .iter()
             .map(|venue| venue.id)
             .collect();
-        parts.push(Event::venue_id.is_in(ids));
+        parts.push(at_venues(&ids));
     }
-    if let Some(category) = &filters.category {
+    let categories: Vec<String> = filters
+        .category
+        .iter()
+        .chain(&filters.categories)
+        .filter(|category| !category.trim().is_empty())
+        .cloned()
+        .collect();
+    if !categories.is_empty() {
         parts.push(
             tagged(
-                TagFilter::new(TagSelection::of([category.clone()]))
+                TagFilter::new(TagSelection::of(categories))
                     .of_type(CATEGORY)
                     .with_descendants(),
                 false,
@@ -257,6 +266,7 @@ pub async fn filter_condition(filters: &Filters) -> Result<Condition, EventsErro
     }
     if filters.free {
         let priced = AdmissionTier::query()
+            .filter(AdmissionTier::live())
             .filter(AdmissionTier::price.is_not_null())
             .select_column(AdmissionTier::event_id);
         parts.push(Event::id.is_not_in(priced));
@@ -362,6 +372,24 @@ pub async fn venues_near(latitude: f64, longitude: f64, km: f64) -> Result<Vec<V
         .collect();
     found.sort_by(|left, right| left.0.total_cmp(&right.0).then(left.1.id.cmp(&right.1.id)));
     Ok(found.into_iter().map(|(_, venue)| venue).collect())
+}
+
+/// Events at one of `venues`. The keys come from the database and are printed as integers, never
+/// bound: a radius can hold more venues than a driver takes parameters (65,535 on PostgreSQL and
+/// MySQL, 32,766 on SQLite), and nothing a request typed reaches the SQL.
+pub(crate) fn at_venues(venues: &[i64]) -> Condition {
+    if venues.is_empty() {
+        return Condition::from(laravel::db::raw!("1 = 0"));
+    }
+    let mut list = String::with_capacity(venues.len() * 8);
+    for (index, id) in venues.iter().enumerate() {
+        if index > 0 {
+            list.push(',');
+        }
+        list.push_str(&id.to_string());
+    }
+    let sql = format!("events.venue_id in ({list})");
+    Condition::from(laravel::db::raw!(laravel::db::sqlx::AssertSqlSafe(sql)))
 }
 
 /// The great-circle distance in km (the PHP `DistanceExpression`, earth radius 6371 km).

@@ -261,7 +261,7 @@ impl RespondToInvitation {
             return Err(EventsError::InvalidInvitation(Message::new("not_the_invitee")));
         }
         let (event_id, invitation_id, hash) = (event.id, invitation.id, invitation.token_hash.clone());
-        let (rsvp, invitation) = seats::transaction(async move || {
+        let (rsvp, invitation, before_key) = seats::transaction(async move || {
             let mut book = SeatBook::open(event_id, false).await?;
             let current = EventInvitation::query()
                 .filter(EventInvitation::id.eq(invitation_id))
@@ -274,6 +274,7 @@ impl RespondToInvitation {
             }) else {
                 return Err(EventsError::invalid_invitation());
             };
+            let before_key = seats::rsvp_of(event_id, &invitee).await?.and_then(|rsvp| rsvp.hold_key);
             let rsvp = seats::respond(&mut book, &RsvpRequest::new(invitee.clone(), response)).await?;
             let status = if response == RsvpResponse::NotGoing {
                 InvitationStatus::Declined
@@ -286,9 +287,10 @@ impl RespondToInvitation {
                 .responded_at(Some(time::now()))
                 .token_hash(None::<String>)
                 .await?;
-            Ok((rsvp, current))
+            Ok((rsvp, current, before_key))
         })
         .await?;
+        let rsvp = super::rsvps::request_payment_after_commit(rsvp, before_key.as_deref()).await?;
         if response == RsvpResponse::NotGoing {
             InvitationDeclined { invitation }.dispatch().await?;
         } else {

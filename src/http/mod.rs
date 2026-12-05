@@ -307,7 +307,8 @@ fn respond(outcome: Outcome) -> laravel::Result<Response> {
     match outcome {
         Ok(response) => Ok(response),
         Err(Failure::Events(error)) if error.is_client_error() => Ok(error_response(&error)),
-        Err(Failure::Events(error)) => Err(error.into()),
+        // A wrapped framework error keeps its own status (a media-library 404, a database 500).
+        Err(Failure::Events(error)) => Err(crate::error::framework(error)),
         Err(Failure::Invalid(invalid)) => Ok(json(422, &invalid.body())),
         Err(Failure::Other(error)) => Err(error),
         Err(Failure::NoRoute(path)) => Ok(json(
@@ -318,8 +319,15 @@ fn respond(outcome: Outcome) -> laravel::Result<Response> {
 }
 
 /// The query string as PHP reads it: `a[b]=c` and `a[]=c` nest.
+///
+/// Bounded as PHP bounds `$_GET`: at most [`MAX_QUERY_VARS`] parameters, and a key nested deeper
+/// than [`MAX_QUERY_NESTING`] drops its whole parameter (`max_input_nesting_level`), so neither
+/// the parse nor [`listify`] can recurse past that depth however long the key is.
 fn query_values(request: &Request) -> Map<String, Value> {
-    let raw = request.uri().query().unwrap_or_default();
+    query_values_of(request.uri().query().unwrap_or_default())
+}
+
+fn query_values_of(raw: &str) -> Map<String, Value> {
     let mut values = Map::new();
     for (key, value) in form_urlencoded::parse(raw.as_bytes()).take(MAX_QUERY_VARS) {
         let value = Value::String(value.into_owned());
@@ -330,11 +338,17 @@ fn query_values(request: &Request) -> Map<String, Value> {
         if name.is_empty() {
             continue;
         }
+        // One past the limit is enough to know the key is too deep: the rest isn't collected.
         let parts: Vec<String> = rest
             .split('[')
             .skip(1)
+            .take(MAX_QUERY_NESTING + 1)
             .map(|part| part.trim_end_matches(']').to_owned())
             .collect();
+        if parts.len() > MAX_QUERY_NESTING {
+            values.remove(&name);
+            continue;
+        }
         insert(&mut values, &name, &parts, value);
     }
     values
@@ -361,6 +375,9 @@ fn insert(map: &mut Map<String, Value>, name: &str, parts: &[String], value: Val
 
 /// How many query parameters a request may send (PHP's `max_input_vars`).
 const MAX_QUERY_VARS: usize = 1000;
+
+/// How deep a query key may nest (PHP's `max_input_nesting_level`).
+const MAX_QUERY_NESTING: usize = 64;
 
 /// A `{"0": a, "1": b}` map from the query string as the list PHP sees.
 fn listify(value: Value) -> Value {
@@ -592,7 +609,7 @@ async fn events_index_call<U: ApiUser>(request: &Request) -> Outcome {
         );
     })?;
     let mine = input.text("filter.mine");
-    let zone = input.text("tz").unwrap_or_else(|| EventsConfig::current().timezone());
+    let zone = input.text("tz").unwrap_or_else(|| EventsConfig::current().app_zone());
     let per_page = u64::try_from(input.int("per_page").unwrap_or(15)).unwrap_or(15);
     let page = index::query(request, call.user.as_ref(), mine.as_deref(), &zone, &call.hosts)
         .await?
@@ -670,6 +687,9 @@ async fn events_store_call<U: ApiUser>(request: &Request) -> Outcome {
         input.rules("rsvp_closes_at", &[Rule::Nullable, Rule::Str, Rule::Max(64)]);
         input.rules("guest_list", &[Rule::Nullable, Rule::In(GUEST_LISTS)]);
         input.rules("show_counts", &[Rule::Nullable, Rule::Boolean]);
+        for list in ["reminders", "labels", "tiers"] {
+            input.listed(list);
+        }
         input.rules("reminders", &[Rule::Nullable, Rule::Array, Rule::Max(5)]);
         input.each("reminders", None, &[Rule::Str, Rule::Max(32)]);
         input.rules("category", &[Rule::Nullable, Rule::Str, Rule::Max(255)]);
@@ -883,6 +903,8 @@ async fn events_update_call<U: ApiUser>(request: &Request, uuid: &str) -> Outcom
         );
         input.rules("guest_list", &[Rule::Sometimes, Rule::In(GUEST_LISTS)]);
         input.rules("show_counts", &[Rule::Sometimes, Rule::Boolean]);
+        input.listed("reminders");
+        input.listed("labels");
         input.rules(
             "reminders",
             &[Rule::Sometimes, Rule::Nullable, Rule::Array, Rule::Max(5)],
@@ -1060,20 +1082,27 @@ async fn poster_update<U: ApiUser>(Params(uuid): Params<String>, request: Reques
             let call = Call::new::<U>(&request).await?;
             let event = call.event(&uuid, false).await?;
             let mut handle = call.handle(&event)?;
-            let input: PosterInput = request.validate().await.map_err(laravel::Error::from)?;
+            let input: PosterInput = request.validate().await.map_err(|error| match error {
+                laravel::validation::ValidationError::Invalid(invalid) => {
+                    Failure::Invalid(Invalid::of_framework(&invalid))
+                }
+                laravel::validation::ValidationError::Failed(error) => Failure::Other(error),
+            })?;
             match (
                 &input.poster,
                 input.draft.as_deref().map(str::trim).filter(|draft| !draft.is_empty()),
             ) {
                 (Some(_), Some(_)) => {
-                    return Err(
-                        Invalid::one("poster", input::message("prohibits", "poster", &[("other", "upload")])).into(),
-                    );
+                    return Err(Invalid::one(
+                        "poster",
+                        input::message("prohibits", "poster", &[("other", &input::attribute("draft"))]),
+                    )
+                    .into());
                 }
                 (None, None) => {
                     return Err(Invalid::one(
                         "poster",
-                        input::message("required_without", "poster", &[("values", "upload")]),
+                        input::message("required_without", "poster", &[("values", &input::attribute("draft"))]),
                     )
                     .into());
                 }
@@ -1271,6 +1300,7 @@ async fn tier_key(event: &Event, segment: &str) -> Result<TierRef, Failure> {
     };
     let keyed = AdmissionTier::query()
         .filter(AdmissionTier::event_id.eq(event.id))
+        .filter(AdmissionTier::live())
         .filter(AdmissionTier::key.eq(segment.to_owned()))
         .exists()
         .await?;
@@ -2181,4 +2211,27 @@ async fn venues_geocode<U: ApiUser>(Params(segment): Params<String>, request: Re
         }
         .await,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_query_key_nests_to_php_s_limit_and_no_deeper() {
+        let at_limit = format!("a{}=1&b=2", "[x]".repeat(MAX_QUERY_NESTING));
+        let parsed = query_values_of(&at_limit);
+        assert!(parsed.contains_key("a") && parsed.contains_key("b"));
+        let too_deep = format!("a=0&a{}=1&b=2", "[x]".repeat(MAX_QUERY_NESTING + 1));
+        let parsed = query_values_of(&too_deep);
+        assert!(!parsed.contains_key("a") && parsed.contains_key("b"));
+        // A key far past the limit costs no recursion, even on a small stack.
+        let hostile = format!("a{}=1", "[".repeat(200_000));
+        let parsed = std::thread::Builder::new()
+            .stack_size(64 * 1024)
+            .spawn(move || query_values_of(&hostile).len())
+            .ok()
+            .and_then(|thread| thread.join().ok());
+        assert_eq!(parsed, Some(0));
+    }
 }

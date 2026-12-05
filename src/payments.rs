@@ -17,7 +17,7 @@ use crate::models::Rsvp;
 /// Starts a payment for a held seat (the PHP `CollectsAdmissionPayment`): a checkout session, a
 /// payment intent. Bind yours with
 /// `app.swap_as(Arc::new(Stripe) as Arc<dyn CollectsAdmissionPayment>)`; confirm the payment from
-/// its webhook with `events().await?.rsvps().confirm_payment(reference)`.
+/// its webhook with `events().rsvps().confirm_payment(reference).await?`.
 #[async_trait]
 pub trait CollectsAdmissionPayment: Send + Sync {
     /// The payment request, or `None` to collect another way.
@@ -162,10 +162,11 @@ impl RequestAdmissionPaymentJob {
         if rsvp.status != RsvpStatus::Held {
             return Ok(());
         }
+        // Through the manager, as the PHP job asks, so the fake records it.
         if rsvp.payment_reference.is_none()
-            && let Err(error) = request(rsvp.id).await
+            && let Err(error) = crate::events().rsvps().request_payment(&rsvp).await
         {
-            tracing::error!("events: the payment request of RSVP {} failed: {error}", rsvp.id);
+            laravel::report(crate::error::framework(error));
         }
         if self.promotion
             && let Some(rsvp) = Rsvp::query().find(self.rsvp_id).await?

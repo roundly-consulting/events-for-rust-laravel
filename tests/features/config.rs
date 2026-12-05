@@ -150,6 +150,10 @@ fn every_invalid_setting_is_refused() {
             Box::new(|config| config.notifications_audiences = r#"{"reminder": ["nope"]}"#.into()),
         ),
         (
+            "audiences.confrimed",
+            Box::new(|config| config.notifications_audiences = r#"{"confrimed": ["going"]}"#.into()),
+        ),
+        (
             "reminders.offsets",
             Box::new(|config| config.reminder_offsets = "PT1M".into()),
         ),

@@ -112,6 +112,11 @@ pub enum EventsError {
     #[error("{0}")]
     #[status(422)]
     InvalidEvent(Message),
+    /// A poster media-library refused: wrong type or size, or an unknown or expired draft
+    /// (`invalid_poster`).
+    #[error("{0}")]
+    #[status(422)]
+    InvalidPoster(Message),
     /// An invalid schedule (`invalid_schedule`).
     #[error("{0}")]
     #[status(422)]
@@ -291,6 +296,7 @@ impl EventsError {
             Self::RsvpNotFound(_) => "rsvp_not_found",
             Self::EventTrashed(_) => "event_trashed",
             Self::InvalidEvent(_) => "invalid_event",
+            Self::InvalidPoster(_) => "invalid_poster",
             Self::InvalidSchedule(_) => "invalid_schedule",
             Self::InvalidVenue(_) => "invalid_venue",
             Self::VenueInUse(_) => "venue_in_use",
@@ -458,6 +464,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::too_many_lines)] // One table, every variant.
     fn every_error_carries_its_php_code_and_status() {
         let m = |key| Message::new(key);
         let all = [
@@ -465,14 +472,15 @@ mod tests {
             (EventsError::VenueNotFound(m("venue_not_found")), "venue_not_found", 404),
             (EventsError::TierNotFound(m("tier_not_found")), "tier_not_found", 404),
             (EventsError::RsvpNotFound(m("rsvp_not_found")), "rsvp_not_found", 404),
-            (EventsError::EventTrashed(m("event_trashed")), "event_trashed", 410),
+            (EventsError::EventTrashed(m("event_trashed")), "event_trashed", 409),
             (EventsError::InvalidEvent(m("x")), "invalid_event", 422),
+            (EventsError::InvalidPoster(m("invalid_poster")), "invalid_poster", 422),
             (EventsError::InvalidSchedule(m("x")), "invalid_schedule", 422),
             (EventsError::InvalidVenue(m("x")), "invalid_venue", 422),
-            (EventsError::VenueInUse(m("x")), "venue_in_use", 409),
+            (EventsError::VenueInUse(m("x")), "venue_in_use", 422),
             (EventsError::InvalidTier(m("x")), "invalid_tier", 422),
             (EventsError::TierKeyTaken(m("x")), "tier_key_taken", 422),
-            (EventsError::TierInUse(m("x")), "tier_in_use", 409),
+            (EventsError::TierInUse(m("x")), "tier_in_use", 422),
             (EventsError::TierRequired(m("x")), "tier_required", 422),
             (EventsError::TierNotOnSale(m("x")), "tier_not_on_sale", 409),
             (EventsError::TierSoldOut(m("x")), "tier_sold_out", 409),
@@ -511,9 +519,15 @@ mod tests {
                 429,
             ),
             (EventsError::UnknownAlias(m("x")), "unknown_alias", 422),
-            (EventsError::InvalidQuery(m("x")), "invalid_query", 400),
+            (EventsError::InvalidQuery(m("x")), "invalid_query", 422),
+            (EventsError::BadQuery(m("x")), "invalid_query", 400),
             (EventsError::Forbidden(m("x")), "forbidden", 403),
             (EventsError::Tags("bad".into(), "invalid_tag"), "invalid_tag", 422),
+            (
+                EventsError::InvalidConfiguration(ConfigError::invalid("events.x", "y", "z")),
+                "invalid_configuration",
+                500,
+            ),
             (EventsError::usage("wrong"), "invalid_configuration", 500),
             (
                 EventsError::InvalidLifecycle {
@@ -527,14 +541,19 @@ mod tests {
         ];
         for (error, code, status) in all {
             assert_eq!(error.error_code(), code, "{error:?}");
-            let _ = (
-                error.status(),
-                error.is_client_error(),
-                error.to_string(),
-                error.denials(),
-                error.check_in_refusal(),
+            assert_eq!(error.status(), status, "{error:?}");
+            assert_eq!(error.is_client_error(), status < 500, "{error:?}");
+            assert!(!error.to_string().is_empty(), "{error:?}");
+            assert_eq!(
+                error.denials().is_empty(),
+                !matches!(&error, EventsError::TransitionDenied { denials } if !denials.is_empty()),
+                "{error:?}"
             );
-            let _ = status;
+            assert_eq!(
+                error.check_in_refusal().is_some(),
+                matches!(error, EventsError::CheckInRefused(_)),
+                "{error:?}"
+            );
         }
         for refusal in [
             CheckInRefusal::WrongEvent,
@@ -546,6 +565,7 @@ mod tests {
         }
         let wrapped = framework(EventsError::Framework(laravel::Error::msg("inner")));
         assert_eq!(wrapped.to_string(), "inner");
-        let _ = framework(EventsError::Forbidden(m("forbidden")));
+        let lifted = EventsError::lift(framework(EventsError::Forbidden(m("forbidden"))));
+        assert_eq!(lifted.error_code(), "forbidden");
     }
 }

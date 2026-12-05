@@ -134,6 +134,7 @@ async fn tag_types() -> Vec<DoctorFinding> {
 async fn warnings(config: &EventsConfig) -> Vec<DoctorFinding> {
     let mut findings = Vec::new();
     let priced = AdmissionTier::query()
+        .filter(AdmissionTier::live())
         .filter(AdmissionTier::price.is_not_null())
         .exists()
         .await
@@ -148,7 +149,7 @@ async fn warnings(config: &EventsConfig) -> Vec<DoctorFinding> {
     if EventsConfig::template(&config.event_url).is_none() {
         findings.push(warning(
             "urls",
-            "EVENTS_URL_EVENT is blank: JSON-LD, calendar files and notices carry no event link.",
+            "EVENTS_URL is blank: JSON-LD, calendar files and notices carry no event link.",
         ));
     }
     if config.routes_enabled && !config.routes_auth {

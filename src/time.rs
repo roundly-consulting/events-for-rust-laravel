@@ -26,6 +26,10 @@ static DAY: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}
 
 const DAY_SECONDS: i64 = 86_400;
 
+/// The largest value of each duration part jiff can add (its `Span` limits, about 20,000 years
+/// each): a part past it is no duration this package accepts.
+const LIMITS: [i64; 6] = [19_998, 239_976, 7_304_484, 175_307_616, 10_518_456_960, 631_107_417_600];
+
 /// Now, in UTC, truncated to the second (test time travel included): the package's only clock.
 #[must_use]
 pub fn now() -> Timestamp {
@@ -169,14 +173,32 @@ impl IsoDuration {
                 digits[..digits.len() - 1].parse::<i64>().ok()
             })
         };
-        Some(Self {
+        let parsed = Self {
             years: number(1)?,
             months: number(2)?,
             days: number(3)?.checked_mul(7)?.checked_add(number(4)?)?,
             hours: number(5)?,
             minutes: number(6)?,
             seconds: number(7)?,
-        })
+        };
+        parsed.in_range().then_some(parsed)
+    }
+
+    /// Whether every part is within what jiff can add: a longer one (`P7304485D`, `P20000Y`)
+    /// would panic in its span arithmetic.
+    #[must_use]
+    pub fn in_range(&self) -> bool {
+        [
+            self.years,
+            self.months,
+            self.days,
+            self.hours,
+            self.minutes,
+            self.seconds,
+        ]
+        .iter()
+        .zip(LIMITS)
+        .all(|(part, limit)| part.unsigned_abs() <= limit.unsigned_abs())
     }
 
     /// An ISO-8601 duration or a free-text one (`3 hours`, `90 minutes`, `1 day 2 hours`, `2h`),
@@ -216,38 +238,38 @@ impl IsoDuration {
                 (None, "month" | "months" | "mo") if amount.fract() == 0.0 => {
                     #[allow(clippy::cast_possible_truncation)]
                     let months = amount as i64;
-                    total.months += months;
+                    total.months = total.months.saturating_add(months);
                 }
                 (None, "year" | "years" | "y" | "yr" | "yrs") if amount.fract() == 0.0 => {
                     #[allow(clippy::cast_possible_truncation)]
                     let years = amount as i64;
-                    total.years += years;
+                    total.years = total.years.saturating_add(years);
                 }
                 _ => return None,
             }
             rest = &rest[whole..];
         }
-        Some(total)
+        total.in_range().then_some(total)
     }
 
     fn add_seconds(&mut self, seconds: i64, calendar: bool) {
         let mut seconds = seconds;
         if calendar {
-            self.days += seconds / DAY_SECONDS;
+            self.days = self.days.saturating_add(seconds / DAY_SECONDS);
             seconds %= DAY_SECONDS;
         }
-        self.hours += seconds / 3600;
-        self.minutes += (seconds % 3600) / 60;
-        self.seconds += seconds % 60;
+        self.hours = self.hours.saturating_add(seconds / 3600);
+        self.minutes = self.minutes.saturating_add((seconds % 3600) / 60);
+        self.seconds = self.seconds.saturating_add(seconds % 60);
     }
 
-    /// The length in seconds with Carbon's factors (a month is 4 weeks, a year 12 months).
+    /// The length in seconds with Carbon's factors (a month is 4 weeks, a year 12 months),
+    /// saturating rather than wrapping for parts past [`Self::in_range`].
     #[must_use]
     pub fn total_seconds(&self) -> i64 {
-        ((self.years * 12 + self.months) * 28 + self.days) * DAY_SECONDS
-            + self.hours * 3600
-            + self.minutes * 60
-            + self.seconds
+        let months = self.years.saturating_mul(12).saturating_add(self.months);
+        let days = months.saturating_mul(28).saturating_add(self.days);
+        days.saturating_mul(DAY_SECONDS).saturating_add(self.clock_seconds())
     }
 
     /// The canonical spec (Carbon's `spec()`): `P7D` for `P1W`, `PT0S` when empty.
@@ -286,19 +308,27 @@ impl IsoDuration {
         }
     }
 
-    /// The time part in seconds.
+    /// The time part in seconds (saturating).
     #[must_use]
     pub const fn clock_seconds(&self) -> i64 {
-        self.hours * 3600 + self.minutes * 60 + self.seconds
+        self.hours
+            .saturating_mul(3600)
+            .saturating_add(self.minutes.saturating_mul(60))
+            .saturating_add(self.seconds)
     }
 
-    /// `instant` plus the duration on the wall clock of `zone` (PHP `DateTime::add`).
+    fn calendar_months(&self) -> i64 {
+        self.years.saturating_mul(12).saturating_add(self.months)
+    }
+
+    /// `instant` plus the duration on the wall clock of `zone` (PHP `DateTime::add`): the
+    /// calendar part on the wall clock, the time part in elapsed time (as PHP 8.1+ adds it).
+    /// Past the end of time the result is [`Timestamp::MAX`], so a bound compared with it holds.
     #[must_use]
     pub fn add_in(&self, instant: Timestamp, zone: &TimeZone) -> Timestamp {
-        let moved = shift_calendar(instant, zone, self.years * 12 + self.months, self.days);
-        moved
-            .checked_add(SignedDuration::from_secs(self.clock_seconds()))
-            .unwrap_or(moved)
+        shift_calendar(instant, zone, self.calendar_months(), self.days)
+            .and_then(|moved| moved.checked_add(SignedDuration::from_secs(self.clock_seconds())).ok())
+            .unwrap_or(Timestamp::MAX)
     }
 
     /// `instant` plus the duration in UTC.
@@ -307,13 +337,18 @@ impl IsoDuration {
         self.add_in(instant, &TimeZone::UTC)
     }
 
-    /// `instant` minus the duration on the wall clock of `zone` (calendar part first).
+    /// `instant` minus the duration on the wall clock of `zone` (calendar part first); before
+    /// the start of time, [`Timestamp::MIN`].
     #[must_use]
     pub fn sub_in(&self, instant: Timestamp, zone: &TimeZone) -> Timestamp {
-        let moved = shift_calendar(instant, zone, -(self.years * 12 + self.months), -self.days);
-        moved
-            .checked_sub(SignedDuration::from_secs(self.clock_seconds()))
-            .unwrap_or(moved)
+        shift_calendar(
+            instant,
+            zone,
+            self.calendar_months().saturating_neg(),
+            self.days.saturating_neg(),
+        )
+        .and_then(|moved| moved.checked_sub(SignedDuration::from_secs(self.clock_seconds())).ok())
+        .unwrap_or(Timestamp::MIN)
     }
 
     /// `instant` minus the duration in UTC.
@@ -330,26 +365,23 @@ impl std::fmt::Display for IsoDuration {
 }
 
 /// Moves `instant`'s wall clock in `zone` by `months` (overflowing like PHP) and `days`; a time
-/// the clocks skip moves forward.
-fn shift_calendar(instant: Timestamp, zone: &TimeZone, months: i64, days: i64) -> Timestamp {
+/// the clocks skip moves forward. `None` past the range jiff can represent.
+fn shift_calendar(instant: Timestamp, zone: &TimeZone, months: i64, days: i64) -> Option<Timestamp> {
     if months == 0 && days == 0 {
-        return instant;
+        return Some(instant);
     }
     let local = instant.to_zoned_datetime(zone.clone()).datetime();
-    let total = i64::from(local.year()) * 12 + i64::from(local.month()) - 1 + months;
+    let total = (i64::from(local.year()) * 12 + i64::from(local.month()) - 1).checked_add(months)?;
     let (year, month) = (total.div_euclid(12), total.rem_euclid(12) + 1);
-    let (Ok(year), Ok(month)) = (i16::try_from(year), i8::try_from(month)) else {
-        return instant;
-    };
-    let Ok(first) = Date::new(year, month, 1) else {
-        return instant;
-    };
-    let offset = i64::from(local.day()) - 1 + days;
-    let Ok(date) = first.checked_add(laravel::time::Span::new().days(offset)) else {
-        return instant;
-    };
-    let target = date.to_datetime(local.time());
-    zone.to_ambiguous_timestamp(target).compatible().unwrap_or(instant)
+    let (year, month) = (i16::try_from(year).ok()?, i8::try_from(month).ok()?);
+    let first = Date::new(year, month, 1).ok()?;
+    let offset = (i64::from(local.day()) - 1).checked_add(days)?;
+    let date = first
+        .checked_add(laravel::time::Span::new().try_days(offset).ok()?)
+        .ok()?;
+    zone.to_ambiguous_timestamp(date.to_datetime(local.time()))
+        .compatible()
+        .ok()
 }
 
 /// A time the schedule reads: an instant, or text (`2026-07-01 19:00` on the event's wall clock,
@@ -740,10 +772,8 @@ pub fn reminder_anchor(
 pub fn reminder_due(anchor: Timestamp, timezone: &str, offset: &str) -> Option<Timestamp> {
     let interval = IsoDuration::parse(offset)?;
     let base = interval.calendar().sub_in(anchor, &zone(timezone));
-    Some(
-        base.checked_sub(SignedDuration::from_secs(interval.clock_seconds()))
-            .unwrap_or(base),
-    )
+    base.checked_sub(SignedDuration::from_secs(interval.clock_seconds()))
+        .ok()
 }
 
 /// A `HH:MM` time of day (`all_day_at`).
@@ -760,6 +790,51 @@ pub fn time_of_day(value: &str) -> Option<(i8, i8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_duration_jiff_cannot_add_is_no_duration() {
+        assert!(IsoDuration::parse("P7304484D").is_some());
+        for spec in ["P7304485D", "P20000Y", "PT999999999999H", "P99999999999999Y"] {
+            assert!(IsoDuration::parse(spec).is_none(), "{spec}");
+        }
+        assert!(IsoDuration::lenient("99999999999 years").is_none());
+        let huge = IsoDuration {
+            years: i64::MAX,
+            days: i64::MAX,
+            hours: i64::MAX,
+            ..IsoDuration::default()
+        };
+        assert_eq!(huge.total_seconds(), i64::MAX);
+        let start = Timestamp::from_second(0).unwrap_or(Timestamp::UNIX_EPOCH);
+        assert_eq!(huge.add_in(start, &TimeZone::UTC), Timestamp::MAX);
+        assert_eq!(huge.sub_in(start, &TimeZone::UTC), Timestamp::MIN);
+        assert!(reminder_due(start, "UTC", "P99999999D").is_none());
+    }
+
+    /// Carbon 3 (PHP 8.5), probed: `PT3H` across a DST change is elapsed time, `P1DT3H` moves the
+    /// wall clock a day and then 3 elapsed hours, Jan 31 + `P1M` overflows to Mar 3, and a month
+    /// is 4 weeks in `totalSeconds`. Not a deviation; pinned.
+    #[test]
+    fn durations_add_as_carbon_adds_them() {
+        let zone = self::zone("Europe/Bratislava");
+        let at = |text: &str| text.parse::<Timestamp>().unwrap_or(Timestamp::UNIX_EPOCH);
+        let three = IsoDuration::parse("PT3H").unwrap_or_default();
+        assert_eq!(
+            three.add_in(at("2026-03-28T23:30:00Z"), &zone),
+            at("2026-03-29T02:30:00Z")
+        );
+        let day_and_three = IsoDuration::parse("P1DT3H").unwrap_or_default();
+        assert_eq!(
+            day_and_three.add_in(at("2026-03-28T23:30:00Z"), &zone),
+            at("2026-03-30T01:30:00Z")
+        );
+        let month = IsoDuration::parse("P1M").unwrap_or_default();
+        assert_eq!(
+            month.add_in(at("2026-01-31T12:00:00Z"), &TimeZone::UTC),
+            at("2026-03-03T12:00:00Z")
+        );
+        assert_eq!(month.total_seconds(), 28 * DAY_SECONDS);
+    }
 
     #[test]
     fn spec_and_seconds_follow_carbon() {

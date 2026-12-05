@@ -630,6 +630,13 @@ impl DeleteEvent {
             }
             let snapshot = event.clone();
             let gone = if force {
+                // media-library removes nothing when its owner goes: a force delete takes the
+                // poster with it (a trash keeps it for a restore), as PHP's `forceDeleting` hook.
+                let bucket = EventsConfig::current().poster_bucket;
+                media_library_for_rust_laravel::ModelMedia::new(event.reference())
+                    .clear(&bucket)
+                    .await
+                    .map_err(poster_error)?;
                 event.delete().await?;
                 snapshot
             } else {
@@ -1079,6 +1086,22 @@ impl TransferOrganizer {
     }
 }
 
+/// A poster refusal the client caused (the PHP `ErrorResponse` mapping of
+/// `FileUnacceptableForBucket`, `DraftMediaNotFound` and `DraftMediaExpired`) is `invalid_poster`
+/// with the fixed message; anything else, a disk or write failure above all, stays media-library's
+/// own error, so it keeps its status and a server failure is reported.
+fn poster_error(error: media_library_for_rust_laravel::MediaError) -> EventsError {
+    use media_library_for_rust_laravel::MediaError;
+    match error {
+        MediaError::FileUnacceptableForBucket { .. }
+        | MediaError::DraftMediaNotFound { .. }
+        | MediaError::DraftMediaExpired { .. } => {
+            EventsError::InvalidPoster(crate::error::Message::new("invalid_poster"))
+        }
+        other => EventsError::Framework(laravel::Error::from(other)),
+    }
+}
+
 /// Sets, replaces or removes the event's poster (the PHP `SetPosterAction`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SetPoster;
@@ -1088,8 +1111,8 @@ impl SetPoster {
     ///
     /// # Errors
     ///
-    /// `invalid_poster` when media-library refuses the file, `event_not_found`,
-    /// `event_trashed`.
+    /// `invalid_poster` when media-library refuses the file or the draft, `event_not_found`,
+    /// `event_trashed`; a storage failure as it is (a server error, reported).
     pub async fn execute(
         &self,
         event: &Event,
@@ -1114,9 +1137,6 @@ impl SetPoster {
     ) -> Result<(), EventsError> {
         let bucket = EventsConfig::current().poster_bucket.clone();
         let media = media_library_for_rust_laravel::ModelMedia::new(event.reference());
-        let poster_error = |error: media_library_for_rust_laravel::MediaError| {
-            EventsError::event_with("invalid_poster", &[("reason", &error.to_string())])
-        };
         if let Some(token) = draft {
             media.bind_draft(token, &bucket).await.map_err(poster_error)?;
         } else if let Some(file) = file {

@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::config::EventsConfig;
 use crate::data::CheckInResult;
-use crate::enums::{CheckInMethod, EventPhase, EventTagType, RsvpStatus};
+use crate::enums::{CheckInMethod, EventTagType, RsvpStatus};
 use crate::error::EventsError;
 use crate::hosts::Hosts;
 use crate::models::{AdmissionTier, Event, EventHost, EventInvitation, Rsvp, Venue};
@@ -465,8 +465,7 @@ pub(crate) async fn invitation(
     hosts: &Hosts,
 ) -> Result<Value, EventsError> {
     let zone = event.timezone.as_str();
-    let phase = lifecycle::phase_of(event.status.as_deref())?;
-    let expires = (phase != EventPhase::Postponed).then_some(event.starts_at);
+    let expires = EventInvitation::expiry_of(event)?;
     Ok(json!({
         "id": invitation.id,
         "status": invitation.status.as_str(),

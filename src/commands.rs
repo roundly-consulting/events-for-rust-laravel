@@ -97,21 +97,39 @@ pub async fn geocode(
     chunk: usize,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let _ = (missing, chunk);
-    let mut query = Venue::query().order_by(Venue::id.asc());
-    if let Some(id) = venue {
-        query = query.filter(Venue::id.eq(id));
-    } else if !force {
-        query = query.filter(Venue::latitude.is_null() | Venue::longitude.is_null());
-    }
-    let (mut done, mut failed) = (0_u64, 0_u64);
-    for venue in query.get().await? {
-        match crate::events().venues().geocode(&venue, force).await {
-            Ok(located) if located.coordinates().is_some() => done += 1,
-            Ok(_) => failed += 1,
-            Err(problem) => {
-                failed += 1;
-                console.warn(format!("Venue {}: {problem}", venue.id));
+    // Live venues only (a trashed one is never geocoded), by id in chunks: `--missing` keeps
+    // even `--force` and `--venue` to venues without coordinates.
+    let scope = || {
+        let mut query = Venue::query().filter(Venue::live());
+        if let Some(id) = venue {
+            query = query.filter(Venue::id.eq(id));
+        }
+        if missing || (venue.is_none() && !force) {
+            query = query.filter(Venue::latitude.is_null() | Venue::longitude.is_null());
+        }
+        query
+    };
+    let size = u64::try_from(chunk.max(1)).unwrap_or(u64::MAX);
+    let (mut done, mut failed, mut after) = (0_u64, 0_u64, 0_i64);
+    loop {
+        let batch = scope()
+            .filter(Venue::id.gt(after))
+            .order_by(Venue::id.asc())
+            .limit(size)
+            .get()
+            .await?;
+        let Some(last) = batch.last().map(|venue| venue.id) else {
+            break;
+        };
+        after = last;
+        for venue in batch {
+            match crate::events().venues().geocode(&venue, force).await {
+                Ok(located) if located.coordinates().is_some() => done += 1,
+                Ok(_) => failed += 1,
+                Err(problem) => {
+                    failed += 1;
+                    console.warn(format!("Venue {}: {problem}", venue.id));
+                }
             }
         }
     }

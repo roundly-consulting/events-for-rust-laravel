@@ -28,11 +28,11 @@ and wire formats.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2. Enable your database driver (`sqlite`, `postgres` or
-`mysql`):
+Requires Rust 1.99 and Laravel Rust 0.2. The database driver is your app's own `laravel-rust`
+feature.
 
 ```bash
-cargo add events-for-rust-laravel --features postgres
+cargo add events-for-rust-laravel
 ```
 
 ## Usage

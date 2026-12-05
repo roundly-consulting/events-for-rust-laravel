@@ -16,16 +16,35 @@ fn rsvp_missing() -> EventsError {
     EventsError::not_found_rsvp()
 }
 
-/// Asks for a new hold's payment once the transaction commits (the PHP `afterCommit` request).
-async fn request_payment_after_commit(rsvp: &Rsvp, before_key: Option<&str>) -> Result<(), EventsError> {
-    if rsvp.status == RsvpStatus::Held && rsvp.payment_reference.is_none() && rsvp.hold_key.as_deref() != before_key {
-        let id = rsvp.id;
-        laravel::db::after_commit(move || async move {
-            payments::request(id).await.map(|_| ()).map_err(crate::error::framework)
-        })
-        .await?;
+fn hold_expired() -> EventsError {
+    EventsError::HoldExpired(crate::error::Message::new("hold_expired"))
+}
+
+/// Whether a lapsed hold's ticket type was deleted since: its seat can't come back (the book
+/// has no such ticket type, so its capacity couldn't be checked either); the host refunds.
+fn lapsed_on_deleted_tier(book: &SeatBook, tier: Option<i64>) -> bool {
+    tier.is_some() && book.tier(tier).is_none()
+}
+
+/// Asks for a new hold's payment once the transaction commits (the PHP `afterCommit` request),
+/// through the manager with no actor, so the fake records it; returns the RSVP as it is then, so
+/// the caller gets the checkout (`payment_reference`, `payment_url`). Inside a caller's own
+/// transaction the request waits for its commit, and the RSVP comes back without it.
+pub(crate) async fn request_payment_after_commit(rsvp: Rsvp, before_key: Option<&str>) -> Result<Rsvp, EventsError> {
+    if rsvp.status != RsvpStatus::Held || rsvp.payment_reference.is_some() || rsvp.hold_key.as_deref() == before_key {
+        return Ok(rsvp);
     }
-    Ok(())
+    let held = rsvp.clone();
+    laravel::db::after_commit(move || async move {
+        crate::events()
+            .rsvps()
+            .request_payment(&held)
+            .await
+            .map(|_| ())
+            .map_err(crate::error::framework)
+    })
+    .await?;
+    Ok(Rsvp::query().find(rsvp.id).await?.unwrap_or(rsvp))
 }
 
 /// Answers for an attendee: going, interested or not going (the PHP `RespondToEventAction`). A
@@ -54,8 +73,7 @@ impl RespondToEvent {
             Ok((rsvp, before_key))
         })
         .await?;
-        request_payment_after_commit(&rsvp, before_key.as_deref()).await?;
-        Ok(rsvp)
+        request_payment_after_commit(rsvp, before_key.as_deref()).await
     }
 }
 
@@ -324,6 +342,9 @@ impl ConfirmRsvp {
                 }
                 return Ok(rsvp);
             }
+            if rsvp.status == RsvpStatus::Expired && lapsed_on_deleted_tier(&book, tier_id) {
+                return Err(hold_expired());
+            }
             if rsvp.status == RsvpStatus::Expired && !book.fits(rsvp.party_size(), tier_id) {
                 return Err(seats::no_room(&book, rsvp.party_size(), 0));
             }
@@ -401,8 +422,12 @@ impl ConfirmPayment {
             }
             let late = match rsvp.status {
                 RsvpStatus::Held => false,
-                RsvpStatus::Expired if book.fits(rsvp.party_size(), tier_id) => true,
-                _ => return Err(EventsError::HoldExpired(crate::error::Message::new("hold_expired"))),
+                RsvpStatus::Expired
+                    if !lapsed_on_deleted_tier(&book, tier_id) && book.fits(rsvp.party_size(), tier_id) =>
+                {
+                    true
+                }
+                _ => return Err(hold_expired()),
             };
             let guests = rsvp.guests;
             let mut draft = RsvpDraft::of(rsvp);
