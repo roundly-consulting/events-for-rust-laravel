@@ -57,6 +57,8 @@ impl CreateEvent {
     ///
     /// `invalid_event` / `invalid_schedule` for bad input, `invalid_organizer`, `forbidden`,
     /// `venue_not_found`.
+    // One step per PHP `CreateEventAction` stage; splitting it would scatter the transaction.
+    #[allow(clippy::too_many_lines)]
     pub async fn execute(&self, data: &CreateEventData) -> Result<Event, EventsError> {
         let organizer = data
             .organizer
@@ -116,11 +118,9 @@ impl CreateEvent {
             ),
             _ => None,
         };
-        let slugs = data
-            .slug
-            .as_ref()
-            .map(|slugs| slugs.values().cloned().collect::<Vec<_>>().join(", "))
-            .unwrap_or_default();
+        let slugs = data.slug.as_ref().map_or_else(String::new, |slugs| {
+            slugs.values().cloned().collect::<Vec<_>>().join(", ")
+        });
         let data = data.clone();
         seats::transaction(async move || {
             let mut create = Event::create()
@@ -239,6 +239,8 @@ fn is_empty_json(value: &serde_json::Value) -> bool {
 }
 
 /// The columns an update may write, read off an event.
+// The event's own boolean columns, one field each.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq)]
 struct Editable {
     title: Translations,
@@ -446,7 +448,7 @@ fn moves_start(event: &Event, data: &UpdateEventData) -> Result<bool, EventsErro
         ));
     }
     if let Some(from) = &data.all_day_from {
-        let starts_on = event.starts_on.map(|day| day.to_string()).unwrap_or_default();
+        let starts_on = event.starts_on.map_or_else(String::new, |day| day.to_string());
         return Ok(!event.all_day || from.trim() != starts_on);
     }
     match &data.starts_at {
@@ -515,7 +517,7 @@ fn schedule(next: &mut Editable, event: &Event, data: &UpdateEventData) -> Resul
                 Some(through) => through.clone(),
                 None => event.ends_on.map(|day| day.to_string()),
             };
-            let from = event.starts_on.map(|day| day.to_string()).unwrap_or_default();
+            let from = event.starts_on.map_or_else(String::new, |day| day.to_string());
             let schedule = time::resolve_schedule(&ScheduleInput::all_day(from, through), &zone, rules)?;
             next.apply(&schedule);
         }
@@ -877,27 +879,26 @@ fn resolve(event: &Event, starts_at: &WallTime, ends_at: Option<&WallTime>) -> R
     let zone = event.timezone.clone();
     if event.all_day {
         let from = date_of(starts_at, &zone);
-        let through = match ends_at {
-            Some(ends) => date_of(ends, &zone),
-            None => {
-                let days = match (event.starts_on, event.ends_on) {
-                    (Some(first), Some(last)) => (last - first).get_days(),
-                    _ => 0,
-                };
-                from.parse::<laravel::time::civil::Date>()
-                    .ok()
-                    .and_then(|first| first.checked_add(laravel::time::Span::new().days(days)).ok())
-                    .map_or_else(|| from.clone(), |day| day.to_string())
-            }
+        let through = if let Some(ends) = ends_at {
+            date_of(ends, &zone)
+        } else {
+            let days = if let (Some(first), Some(last)) = (event.starts_on, event.ends_on) {
+                (last - first).get_days()
+            } else {
+                0
+            };
+            from.parse::<laravel::time::civil::Date>()
+                .ok()
+                .and_then(|first| first.checked_add(laravel::time::Span::new().days(days)).ok())
+                .map_or_else(|| from.clone(), |day| day.to_string())
         };
         return time::resolve_schedule(&ScheduleInput::all_day(from, Some(through)), &zone, rules);
     }
-    let input = match ends_at {
-        Some(ends) => ScheduleInput::starting(starts_at.clone()).ending(ends.clone()),
-        None => {
-            let seconds = (event.ends_at.as_second() - event.starts_at.as_second()).abs();
-            ScheduleInput::starting(starts_at.clone()).lasting(format!("PT{seconds}S"))
-        }
+    let input = if let Some(ends) = ends_at {
+        ScheduleInput::starting(starts_at.clone()).ending(ends.clone())
+    } else {
+        let seconds = (event.ends_at.as_second() - event.starts_at.as_second()).abs();
+        ScheduleInput::starting(starts_at.clone()).lasting(format!("PT{seconds}S"))
     };
     time::resolve_schedule(&input, &zone, rules)
 }

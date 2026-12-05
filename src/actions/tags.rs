@@ -13,6 +13,7 @@ use crate::seats;
 
 /// The events error for a tags failure: its message and code (`tag_not_found`,
 /// `tag_limit_exceeded`, `invalid_tag`).
+#[allow(clippy::needless_pass_by_value)] // Used as a `map_err` callback.
 pub(crate) fn tag_error(error: TagsError) -> EventsError {
     let code = match error.status() {
         404 => "tag_not_found",

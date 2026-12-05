@@ -1,6 +1,7 @@
 //! Links into the host's front end (the PHP `EventUrls`, `TemplateEventUrls`, `OnlineUrls` and
 //! `CheckInQr`).
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -109,7 +110,7 @@ pub fn raw_url_encode(value: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
             out.push(char::from(byte));
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            let _ = write!(out, "%{byte:02X}");
         }
     }
     out

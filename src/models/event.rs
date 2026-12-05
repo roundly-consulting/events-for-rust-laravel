@@ -19,6 +19,8 @@ use crate::time;
 /// [`Event::live`] (the PHP default) or [`Event::only_trashed`]. Write events through the API
 /// (`events().await?.create(…)`): it resolves the schedule, keeps the counters and dispatches the
 /// domain events. A direct `create!` still gets its uuid, local days and slugs.
+// The PHP twin's boolean columns, one field each.
+#[allow(clippy::struct_excessive_bools)]
 #[model(hooks, table = "events", morph = "event")]
 pub struct Event {
     /// The key.
@@ -123,12 +125,6 @@ pub struct Event {
     pub updated_at: Option<Timestamp>,
     /// When it was deleted; `None` while it is live.
     pub deleted_at: Option<Timestamp>,
-}
-
-impl Default for GuestList {
-    fn default() -> Self {
-        Self::Hidden
-    }
 }
 
 /// The local first and last day of a schedule: `ends_on` is the inclusive last day (the end

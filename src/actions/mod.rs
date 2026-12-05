@@ -1,5 +1,5 @@
 //! The use cases, one struct per PHP action, grouped as the PHP `Actions/*` folders are. Reach
-//! them through [`events()`](crate::events) (the manager authorizes and records them); call one
+//! them through [`events()`](crate::events()) (the manager authorizes and records them); call one
 //! directly to skip both.
 
 pub mod check_ins;

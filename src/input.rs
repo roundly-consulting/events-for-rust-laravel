@@ -314,19 +314,18 @@ pub fn tier_description(input: Option<&Localized>) -> Option<Translations> {
 ///
 /// [`EventsError::InvalidTier`] for a key outside `[a-z0-9][a-z0-9-]{0,63}`.
 pub fn tier_key(key: Option<&str>, name: &Translations) -> Result<String, EventsError> {
-    let key = match key {
-        Some(key) => key.to_owned(),
-        None => {
-            let fallback = fallback_locale();
-            let source = name
-                .get(&fallback)
-                .map(str::to_owned)
-                .or_else(|| name.iter().next().map(|(_, text)| text.to_owned()))
-                .unwrap_or_default();
-            let format = SlugFormat::default();
-            let slug = sluggable_for_rust_laravel::slugify(&source, &format, Some("en"), None).unwrap_or_default();
-            slug.chars().take(64).collect()
-        }
+    let key = if let Some(key) = key {
+        key.to_owned()
+    } else {
+        let fallback = fallback_locale();
+        let source = name
+            .get(&fallback)
+            .map(str::to_owned)
+            .or_else(|| name.iter().next().map(|(_, text)| text.to_owned()))
+            .unwrap_or_default();
+        let format = SlugFormat::default();
+        let slug = sluggable_for_rust_laravel::slugify(&source, &format, Some("en"), None).unwrap_or_default();
+        slug.chars().take(64).collect()
     };
     if !TIER_KEY.as_ref().is_some_and(|regex| regex.is_match(&key)) {
         return Err(EventsError::tier_with("tier_invalid_key", &[("key", &key)]));

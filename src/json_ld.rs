@@ -301,3 +301,78 @@ async fn keywords(event: &Event) -> Option<String> {
         .collect();
     (!names.is_empty()).then(|| names.join(", "))
 }
+
+/// The `<script type="application/ld+json">` tag of `data` (the PHP `events::json-ld` view and
+/// `@eventJsonLd`): `json_encode` with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
+/// JSON_HEX_QUOT`, unescaped slashes and unicode, so no title can close the script tag.
+#[must_use]
+pub fn script_tag(data: &Value) -> String {
+    format!(
+        "<script type=\"application/ld+json\">{}</script>",
+        hex_escaped(&data.to_string())
+    )
+}
+
+/// The event's script tag, or an empty string when it shows no structured data (the PHP
+/// `Event::renderJsonLd`).
+///
+/// # Errors
+///
+/// A database failure.
+pub async fn render(event: &Event) -> Result<String, EventsError> {
+    Ok(for_event(event)
+        .await?
+        .map_or_else(String::new, |data| script_tag(&data)))
+}
+
+/// Rewrites compact JSON as PHP's hex flags print it: inside strings `<`, `>`, `&`, `'` and an
+/// escaped `"` become `\u003C`, `\u003E`, `\u0026`, `\u0027` and `\u0022`; U+2028 and U+2029
+/// are escaped as PHP does by default.
+fn hex_escaped(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    let (mut in_string, mut escaped) = (false, false);
+    for character in json.chars() {
+        if escaped {
+            escaped = false;
+            if character == '"' {
+                out.pop();
+                out.push_str("\\u0022");
+            } else {
+                out.push(character);
+            }
+            continue;
+        }
+        match character {
+            '\\' if in_string => {
+                escaped = true;
+                out.push(character);
+            }
+            '"' => {
+                in_string = !in_string;
+                out.push(character);
+            }
+            '<' if in_string => out.push_str("\\u003C"),
+            '>' if in_string => out.push_str("\\u003E"),
+            '&' if in_string => out.push_str("\\u0026"),
+            '\'' if in_string => out.push_str("\\u0027"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            _ => out.push(character),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_script_tag_escapes_like_php_hex_flags() {
+        let data = json!({"name": "</script><b>\"Rock\" & 'roll'</b>", "url": "https://example.com/a/b", "line": "a\u{2028}b"});
+        assert_eq!(
+            script_tag(&data),
+            "<script type=\"application/ld+json\">{\"name\":\"\\u003C/script\\u003E\\u003Cb\\u003E\\u0022Rock\\u0022 \\u0026 \\u0027roll\\u0027\\u003C/b\\u003E\",\"url\":\"https://example.com/a/b\",\"line\":\"a\\u2028b\"}</script>"
+        );
+    }
+}

@@ -1,7 +1,6 @@
 //! Invitations (the PHP `Actions/Invitations`, `SendDraftInvitationsAction` and
 //! `InvitationTokens`).
 
-use laravel::db::col;
 use package_toolkit_for_rust_laravel::config::Secret;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -302,18 +301,4 @@ impl RespondToInvitation {
         }
         Ok(rsvp)
     }
-}
-
-/// Whether `user` holds a live invitation to the event.
-pub(crate) async fn is_invited(event: i64, user: &ModelRef) -> Result<bool, EventsError> {
-    let Ok(id) = int_key(user) else {
-        return Ok(false);
-    };
-    Ok(EventInvitation::query()
-        .filter(EventInvitation::event_id.eq(event))
-        .filter(EventInvitation::invitee_type.eq(user.kind.clone()))
-        .filter(EventInvitation::invitee_id.eq(id))
-        .filter(col("status").is_in([InvitationStatus::Pending.as_str(), InvitationStatus::Accepted.as_str()]))
-        .exists()
-        .await?)
 }

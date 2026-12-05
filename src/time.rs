@@ -2,6 +2,7 @@
 //! in IANA zones with the DST gap refused and an overlap read as its first occurrence), schedule
 //! resolution and reminder due times. Every stored instant is UTC on whole seconds.
 
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use laravel::time::civil::{Date, DateTime};
@@ -208,7 +209,7 @@ impl IsoDuration {
             };
             match (seconds_per, unit.as_str()) {
                 (Some(per), _) => {
-                    #[allow(clippy::cast_possible_truncation)]
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
                     let seconds = (amount * per as f64).round() as i64;
                     total.add_seconds(seconds, per >= DAY_SECONDS);
                 }
@@ -255,14 +256,14 @@ impl IsoDuration {
         let mut spec = String::from("P");
         for (value, unit) in [(self.years, 'Y'), (self.months, 'M'), (self.days, 'D')] {
             if value != 0 {
-                spec.push_str(&format!("{value}{unit}"));
+                let _ = write!(spec, "{value}{unit}");
             }
         }
         if self.hours != 0 || self.minutes != 0 || self.seconds != 0 {
             spec.push('T');
             for (value, unit) in [(self.hours, 'H'), (self.minutes, 'M'), (self.seconds, 'S')] {
                 if value != 0 {
-                    spec.push_str(&format!("{value}{unit}"));
+                    let _ = write!(spec, "{value}{unit}");
                 }
             }
         }

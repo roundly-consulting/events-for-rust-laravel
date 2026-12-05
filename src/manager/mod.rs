@@ -1,4 +1,4 @@
-//! The public API (the PHP `EventsManager` + `Events` facade): one entry, [`events()`](crate::events),
+//! The public API (the PHP `EventsManager` + `Events` facade): one entry, [`events()`](crate::events()),
 //! with handles for one event ([`EventHandle`]) and accessors for venues, RSVPs and invitations.
 //!
 //! Every operation authorizes like the PHP handle does, runs its action, and is recorded on an
@@ -24,7 +24,7 @@ use crate::error::EventsError;
 use crate::fake::{RecordedEventOperation, perform};
 use crate::models::Event;
 
-/// The events API. Get it with [`events()`](crate::events); it holds no state, so copies are free.
+/// The events API. Get it with [`events()`](crate::events()); it holds no state, so copies are free.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct EventsManager;
 

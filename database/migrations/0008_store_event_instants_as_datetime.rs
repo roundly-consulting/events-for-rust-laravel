@@ -4,6 +4,8 @@
 
 use laravel::db::AnyTransaction;
 
+// The migration runner calls every step as an async fn.
+#[allow(clippy::unused_async)]
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     let _ = tx;
     Ok(())

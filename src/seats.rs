@@ -36,9 +36,12 @@ pub(crate) async fn transaction<T, F>(work: F) -> Result<T, EventsError>
 where
     F: AsyncFnOnce() -> Result<T, EventsError> + Clone,
 {
-    let outcome =
-        laravel::db::transaction_with_attempts(ATTEMPTS, async move |_| work().await.map_err(crate::error::framework))
-            .await;
+    // Boxed: every write runs through here, and the work's future would otherwise make each
+    // caller's future tens of kilobytes.
+    let outcome = Box::pin(laravel::db::transaction_with_attempts(ATTEMPTS, async move |_| {
+        Box::pin(work()).await.map_err(crate::error::framework)
+    }))
+    .await;
     outcome.map_err(EventsError::lift)
 }
 
@@ -132,10 +135,6 @@ impl SeatBook {
 
     pub(crate) fn event_fits_replacing(&self, party: i64, current_party: i64) -> bool {
         self.event_seats_left().is_none_or(|left| party <= left + current_party)
-    }
-
-    pub(crate) fn event_fits(&self, party: i64) -> bool {
-        self.event_seats_left().is_none_or(|left| party <= left)
     }
 
     /// Whether someone waitlisted for `tier` would fit the seats left (they go first).
@@ -621,6 +620,8 @@ impl RsvpDraft {
 }
 
 /// The flags of a seat change (the PHP `ApplySeatChangesAction` named arguments).
+// The PHP action's named flags.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SeatChange {
     pub promotion: bool,
@@ -631,7 +632,8 @@ pub(crate) struct SeatChange {
 
 /// Moves an RSVP to `to` with its party and ticket type, writes it, moves the counters and
 /// dispatches the RSVP events (the PHP `ApplySeatChangesAction`).
-#[allow(clippy::too_many_arguments)]
+// Mirrors the PHP `ApplySeatChangesAction` step by step.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub(crate) async fn apply(
     book: &mut SeatBook,
     rsvp: &mut RsvpDraft,

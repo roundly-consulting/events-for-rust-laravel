@@ -3,7 +3,7 @@
 //! added or removed the attendee.
 
 use laravel::db::AnyTransaction;
-use money_for_rust_laravel::{CurrencyColumn, MoneyBlueprint};
+use money_for_rust_laravel::{MoneyBlueprint, MoneyConfig};
 
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -22,7 +22,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("payment_reference").length(191).nullable();
             table.unique(["payment_reference"]).name("ev_rsvps_payment_unique");
             table.text("payment_url").nullable();
-            table.money("amount", CurrencyColumn::Suffixed, true);
+            // The amount first, then its currency, in the PHP `money` macro's order.
+            table.decimal("amount", money_precision(), 0).nullable();
+            table.currency_code("amount_currency", true);
             table.date_time("confirmed_at").nullable();
             table.date_time("responded_at").nullable();
             table.text("check_in_code").nullable();
@@ -63,4 +65,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         })
         .await?;
     Ok(())
+}
+
+fn money_precision() -> u8 {
+    u8::try_from(MoneyConfig::current().precision.get()).unwrap_or(38)
 }

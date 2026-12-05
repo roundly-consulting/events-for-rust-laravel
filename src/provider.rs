@@ -4,6 +4,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use laravel::auth::RequestGuard;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::embed::Embedded;
@@ -12,10 +13,14 @@ use laravel::foundation::ServiceProvider;
 use laravel::model::Deleted;
 use package_toolkit_for_rust_laravel::{reference, translation};
 
+use tags_for_rust_laravel::TagTypeRegistry;
+
 use crate::NAMESPACE;
+use crate::actions::events::{CATEGORY, LABEL};
 use crate::config::EventsConfig;
 use crate::error::EventsError;
 use crate::hosts::{Attendee, Hosts, Organizer};
+use crate::http::ApiUser;
 use crate::lifecycle::EventLifecycle;
 use crate::policy::{EventsGate, PolicyGate};
 
@@ -24,6 +29,7 @@ static LANG: Embedded = laravel::embed!("resources/lang");
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 type Listen = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
+type Mount = Arc<dyn Fn(&mut Registrar, &EventsConfig) + Send + Sync>;
 
 /// Registers events. Name the host models in their roles, and register the event with the
 /// lifecycle, tags and media-library providers:
@@ -38,6 +44,7 @@ type Listen = Arc<dyn Fn(&mut Registrar) + Send + Sync>;
 pub struct EventsServiceProvider {
     hosts: Hosts,
     listeners: Vec<Listen>,
+    api: Option<Mount>,
     without_routes: bool,
 }
 
@@ -46,6 +53,7 @@ impl fmt::Debug for EventsServiceProvider {
         formatter
             .debug_struct("EventsServiceProvider")
             .field("hosts", &self.hosts)
+            .field("api", &self.api.is_some())
             .field("without_routes", &self.without_routes)
             .finish_non_exhaustive()
     }
@@ -92,6 +100,22 @@ impl EventsServiceProvider {
         self
     }
 
+    /// Serves the JSON API (with `EVENTS_ROUTES=true`) to users of type `U`, signed in through the
+    /// session guard: the routes run in the `web` group under `EVENTS_ROUTES_PREFIX`.
+    #[must_use]
+    pub fn api<U: ApiUser>(mut self) -> Self {
+        self.api = Some(Arc::new(crate::http::register::<U>));
+        self
+    }
+
+    /// Serves the JSON API (with `EVENTS_ROUTES=true`) to users the request guard `G` finds (API
+    /// tokens), stateless.
+    #[must_use]
+    pub fn api_via<U: ApiUser, G: RequestGuard<User = U>>(mut self) -> Self {
+        self.api = Some(Arc::new(crate::http::register_via::<U, G>));
+        self
+    }
+
     /// Leaves the JSON API out (`EVENTS_ROUTES=false` does too).
     #[must_use]
     pub const fn without_routes(mut self) -> Self {
@@ -121,16 +145,62 @@ impl ServiceProvider for EventsServiceProvider {
         if config.run_migrations {
             app.migrations().add(migrations());
         }
+        if let Some(mount) = &self.api
+            && config.routes_enabled
+            && !self.without_routes
+        {
+            mount(app, &config);
+        }
     }
 
-    // The trait's method is async; validating the config needs no I/O.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         app.config()
             .section::<EventsConfig>()
             .validate()
             .map_err(EventsError::InvalidConfiguration)?;
         crate::lifecycle::compiled()?;
+        // Without the tags provider there is no registry: `events:doctor` reports the missing types.
+        if let Ok(registry) = app.resolve::<TagTypeRegistry>().await {
+            define_tag_types(&registry)?;
+        }
         Ok(())
     }
+}
+
+/// The event's morph name (`#[model(morph = "event")]`): the tag types apply to it.
+const EVENT_MORPH: &str = "event";
+
+/// The category tree and the labels, declared in tags-for-rust-laravel (the PHP
+/// `defineTagTypes`). A type already defined (a second boot, `TAGS_TYPES`) stays as it is; a host
+/// adjusts them with the registry's `extend`.
+fn define_tag_types(registry: &TagTypeRegistry) -> Result<(), EventsError> {
+    let failed = |error: tags_for_rust_laravel::TagsError| EventsError::Tags(error.to_string(), "invalid_tag_type");
+    if !registry.has(CATEGORY) {
+        registry
+            .define(CATEGORY, |rules| {
+                rules
+                    .label("events::tags.category")
+                    .hierarchical(Some(3))
+                    .single()
+                    .curated(true)
+                    .stable_slugs(true)
+                    .global_only(true)
+                    .on([EVENT_MORPH])
+            })
+            .map_err(failed)?;
+    }
+    if !registry.has(LABEL) {
+        // private: a label typed on a private event never surfaces in tags' JSON API.
+        registry
+            .define(LABEL, |rules| {
+                rules
+                    .label("events::tags.label")
+                    .max(Some(10))
+                    .free_form()
+                    .private(true)
+                    .on([EVENT_MORPH])
+            })
+            .map_err(failed)?;
+    }
+    Ok(())
 }

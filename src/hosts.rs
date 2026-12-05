@@ -97,7 +97,6 @@ fn column_text<M: Serialize>(model: &M, column: &str) -> Option<String> {
 /// A loaded organizer, erased.
 #[async_trait]
 pub(crate) trait LoadedOrganizer: Send + Sync {
-    fn reference(&self) -> ModelRef;
     fn name(&self) -> String;
     fn url(&self) -> Option<String>;
     fn email(&self) -> Option<String>;
@@ -106,8 +105,6 @@ pub(crate) trait LoadedOrganizer: Send + Sync {
 
 /// A loaded attendee, erased.
 pub(crate) trait LoadedAttendee: Send + Sync {
-    fn reference(&self) -> ModelRef;
-    fn name(&self) -> Option<String>;
     fn email(&self) -> Option<String>;
     fn locale(&self) -> Option<String>;
     fn signs_in(&self) -> bool;
@@ -133,10 +130,6 @@ struct AttendeeRow<M>(M);
 
 #[async_trait]
 impl<M: Organizer> LoadedOrganizer for OrganizerRow<M> {
-    fn reference(&self) -> ModelRef {
-        ModelRef::new(M::META.morph, *M::META.key.get(&self.0))
-    }
-
     fn name(&self) -> String {
         self.0.event_organizer_name()
     }
@@ -155,14 +148,6 @@ impl<M: Organizer> LoadedOrganizer for OrganizerRow<M> {
 }
 
 impl<M: Attendee> LoadedAttendee for AttendeeRow<M> {
-    fn reference(&self) -> ModelRef {
-        ModelRef::new(M::META.morph, *M::META.key.get(&self.0))
-    }
-
-    fn name(&self) -> Option<String> {
-        self.0.event_attendee_name()
-    }
-
     fn email(&self) -> Option<String> {
         self.0.event_attendee_email()
     }

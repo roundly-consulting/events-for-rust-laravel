@@ -1,5 +1,19 @@
-//! Real-world events for Laravel Rust.
-#![cfg_attr(not(test), allow(dead_code))]
+//! Real-world events for Laravel Rust: venues, schedules in any time zone, ticket types and
+//! prices, RSVPs with capacity and a waitlist that can't oversell, invitations, check-in with
+//! QR codes, calendar feeds, JSON-LD and an optional JSON API. The Rust twin of
+//! `events-for-laravel`, on the same tables and wire formats.
+//!
+//! Everything goes through [`events()`]: create an event, then work on it through its handle.
+//!
+//! ```ignore
+//! let event = events().create(&CreateEventData::new("Jazz Night", organizer.clone(),
+//!     ScheduleInput::starting("2027-02-12 20:00").lasting("PT3H"))).await?;
+//! events().of(&event).by(Some(&organizer)).publish().await?;
+//! events().of(&event).rsvp(&guest).by(Some(&guest)).going(None, 0, None).await?;
+//! ```
+//!
+//! Soft deletes and visibility are explicit, never global scopes: filter with
+//! [`Event::live`](models::Event::live) and [`visibility`] when you query the models yourself.
 
 pub mod actions;
 pub mod codes;
@@ -12,6 +26,7 @@ pub mod error;
 pub mod events;
 mod fake;
 mod hosts;
+pub mod http;
 pub mod ics;
 pub mod input;
 pub mod json_ld;

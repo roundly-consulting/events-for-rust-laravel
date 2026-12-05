@@ -194,8 +194,10 @@ php_enum!(
 
 php_enum!(
     /// Who sees the guest list.
+    #[derive(Default)]
     GuestList, "events::enums.guest_list", {
         /// Managers only.
+        #[default]
         Hidden = "hidden",
         /// Going attendees too.
         Attendees = "attendees",

@@ -102,7 +102,17 @@ impl EventHandle {
     ///
     /// `forbidden`.
     pub async fn authorize(&self, ability: &str) -> Result<(), EventsError> {
-        policy::authorize(self.actor.as_ref(), ability, Some(&self.event)).await
+        policy::authorize(self.actor.as_ref(), ability, Some(&self.current().await?)).await
+    }
+
+    /// The event as stored now: the handle holds a snapshot, and another handle (or request) may
+    /// have published, moved or handed it over since. The PHP model is shared and mutated in
+    /// place, so its policy always sees the current row; this keeps that.
+    async fn current(&self) -> Result<Event, EventsError> {
+        Ok(Event::query()
+            .find(self.event.id)
+            .await?
+            .unwrap_or_else(|| self.event.clone()))
     }
 
     fn record(&self, operation: EventOperation) -> RecordedEventOperation {
@@ -447,7 +457,9 @@ impl EventHandle {
     ///
     /// A lifecycle failure.
     pub async fn can(&self, transition: &str) -> Result<bool, EventsError> {
-        if self.actor.is_some() && !policy::allows("transition", self.actor.as_ref(), Some(&self.event)).await? {
+        if self.actor.is_some()
+            && !policy::allows("transition", self.actor.as_ref(), Some(&self.current().await?)).await?
+        {
             return Ok(false);
         }
         let decision = self.lifecycle().check(transition).await.map_err(lifecycle_error)?;
@@ -460,7 +472,9 @@ impl EventHandle {
     ///
     /// A lifecycle failure.
     pub async fn allowed_transitions(&self) -> Result<Vec<String>, EventsError> {
-        if self.actor.is_some() && !policy::allows("transition", self.actor.as_ref(), Some(&self.event)).await? {
+        if self.actor.is_some()
+            && !policy::allows("transition", self.actor.as_ref(), Some(&self.current().await?)).await?
+        {
             return Ok(Vec::new());
         }
         Ok(self
@@ -497,10 +511,8 @@ impl EventHandle {
             DeleteEvent.execute(&event, actor.as_ref(), force),
         )
         .await?;
-        if !force {
-            if let Some(fresh) = Event::query().find(self.event.id).await? {
-                self.event = fresh;
-            }
+        if !force && let Some(fresh) = Event::query().find(self.event.id).await? {
+            self.event = fresh;
         }
         Ok(self)
     }
@@ -813,7 +825,7 @@ impl PendingRsvp<'_> {
             } else {
                 "manage_attendees"
             };
-            policy::authorize(Some(actor), ability, Some(&self.handle.event)).await?;
+            policy::authorize(Some(actor), ability, Some(&self.handle.current().await?)).await?;
         }
         let response = request.response;
         perform(

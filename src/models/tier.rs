@@ -103,6 +103,14 @@ impl AdmissionTier {
     pub fn name_text(&self) -> String {
         crate::input::translatable().translate(&self.name).unwrap_or_default()
     }
+
+    /// The description in the current locale.
+    #[must_use]
+    pub fn description_text(&self) -> Option<String> {
+        self.description
+            .as_ref()
+            .and_then(|description| crate::input::translatable().translate(description))
+    }
 }
 
 /// The factory of [`AdmissionTier`]: a free ticket type of a new event.

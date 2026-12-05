@@ -5,6 +5,8 @@
 //! checks again that it still applies (the PHP `shouldSend`), renders it in the recipient's
 //! locale and hands it to the bound [`DeliversEventNotices`]; the default sends mail.
 
+use std::fmt::Write as _;
+
 use std::sync::Arc;
 
 use laravel::mail::{Mailable, Message};
@@ -99,19 +101,17 @@ impl EventNotice {
         let mut html = String::from(
             "<!DOCTYPE html><html><body style=\"font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2d3748;\">",
         );
-        html.push_str(&format!(
-            "<h1 style=\"font-size:18px;\">{}</h1>",
-            escape(&self.greeting)
-        ));
+        let _ = write!(html, "<h1 style=\"font-size:18px;\">{}</h1>", escape(&self.greeting));
         for line in &self.lines {
-            html.push_str(&format!("<p>{}</p>", escape(line)));
+            let _ = write!(html, "<p>{}</p>", escape(line));
         }
         if let Some(action) = &self.action {
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<p><a href=\"{}\" style=\"display:inline-block;padding:8px 18px;background:#2d3748;color:#fff;border-radius:4px;text-decoration:none;\">{}</a></p>",
                 escape(&action.url),
                 escape(&action.text)
-            ));
+            );
         }
         html.push_str("</body></html>");
         html
@@ -452,6 +452,8 @@ pub struct NoticeContext {
 }
 
 /// Renders a notice in `locale` (the PHP `toMail` and `toArray`).
+// One arm per notice kind, as the PHP notifications.
+#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn render(kind: &str, event: &Event, recipient: &ModelRef, context: &NoticeContext, locale: &str) -> EventNotice {
     package_toolkit_for_rust_laravel::locale::using(locale, || {

@@ -236,16 +236,13 @@ impl UpdateVenue {
             next.address(address)?;
         }
         if let Some(point) = data.coordinates {
-            match point {
-                Some(point) => {
-                    let (latitude, longitude) = coordinates(point)?;
-                    next.latitude = Some(latitude);
-                    next.longitude = Some(longitude);
-                }
-                None => {
-                    next.latitude = None;
-                    next.longitude = None;
-                }
+            if let Some(point) = point {
+                let (latitude, longitude) = coordinates(point)?;
+                next.latitude = Some(latitude);
+                next.longitude = Some(longitude);
+            } else {
+                next.latitude = None;
+                next.longitude = None;
             }
         }
         if let Some(zone) = &data.timezone {
@@ -342,7 +339,9 @@ impl RestoreVenue {
     /// `forbidden`.
     pub async fn execute(&self, venue: &Venue, actor: Option<&ModelRef>) -> Result<Venue, EventsError> {
         policy::authorize_venue(actor, "restore", Some(venue)).await?;
-        let mut venue = venue.clone();
+        // The row as stored: a snapshot taken before the delete would read as live and restore
+        // nothing (PHP's model is trashed in place).
+        let mut venue = Venue::query().find(venue.id).await?.unwrap_or_else(|| venue.clone());
         if venue.trashed() {
             venue.update().deleted_at(None::<laravel::time::Timestamp>).await?;
             VenueRestored {
@@ -415,11 +414,11 @@ fn geolocation_error(error: geolocation_for_rust_laravel::GeolocationError) -> E
 /// Geocodes a venue on a worker (the PHP `GeocodeVenueJob`); a provider rate limit puts it back
 /// on the queue for as long as the limit asks.
 #[derive(Debug, Clone, Queueable)]
-pub struct GeocodeVenueJob {
+pub(crate) struct GeocodeVenueJob {
     /// The venue.
-    pub venue_id: i64,
+    pub(crate) venue_id: i64,
     /// Geocode even with coordinates.
-    pub force: bool,
+    pub(crate) force: bool,
 }
 
 #[job]

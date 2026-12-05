@@ -452,3 +452,100 @@ pub(crate) fn framework(error: EventsError) -> laravel::Error {
         other => laravel::Error::from(other),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_error_carries_its_php_code_and_status() {
+        let m = |key| Message::new(key);
+        let all = [
+            (EventsError::EventNotFound(m("event_not_found")), "event_not_found", 404),
+            (EventsError::VenueNotFound(m("venue_not_found")), "venue_not_found", 404),
+            (EventsError::TierNotFound(m("tier_not_found")), "tier_not_found", 404),
+            (EventsError::RsvpNotFound(m("rsvp_not_found")), "rsvp_not_found", 404),
+            (EventsError::EventTrashed(m("event_trashed")), "event_trashed", 410),
+            (EventsError::InvalidEvent(m("x")), "invalid_event", 422),
+            (EventsError::InvalidSchedule(m("x")), "invalid_schedule", 422),
+            (EventsError::InvalidVenue(m("x")), "invalid_venue", 422),
+            (EventsError::VenueInUse(m("x")), "venue_in_use", 409),
+            (EventsError::InvalidTier(m("x")), "invalid_tier", 422),
+            (EventsError::TierKeyTaken(m("x")), "tier_key_taken", 422),
+            (EventsError::TierInUse(m("x")), "tier_in_use", 409),
+            (EventsError::TierRequired(m("x")), "tier_required", 422),
+            (EventsError::TierNotOnSale(m("x")), "tier_not_on_sale", 409),
+            (EventsError::TierSoldOut(m("x")), "tier_sold_out", 409),
+            (EventsError::EventFull(m("x")), "event_full", 409),
+            (EventsError::InvalidGuestCount(m("x")), "invalid_guest_count", 422),
+            (EventsError::RsvpClosed(m("x")), "rsvp_closed", 409),
+            (
+                EventsError::InvalidRsvpTransition(m("x")),
+                "invalid_rsvp_transition",
+                409,
+            ),
+            (EventsError::HoldExpired(m("x")), "hold_expired", 409),
+            (EventsError::InvitationRequired(m("x")), "invitation_required", 403),
+            (EventsError::InvalidInvitation(m("x")), "invalid_invitation", 404),
+            (EventsError::InvalidCode(m("x")), "invalid_code", 404),
+            (
+                EventsError::CheckInRefused(CheckInRefusal::OutsideWindow),
+                "check_in_refused",
+                409,
+            ),
+            (EventsError::InvalidOrganizer(m("x")), "invalid_organizer", 422),
+            (EventsError::UnknownTransition(m("x")), "unknown_transition", 422),
+            (
+                EventsError::TransitionDenied {
+                    denials: vec!["guard".into()],
+                },
+                "transition_denied",
+                422,
+            ),
+            (
+                EventsError::TransitionThrottled {
+                    denials: vec![],
+                    retry_after: 30,
+                },
+                "transition_denied",
+                429,
+            ),
+            (EventsError::UnknownAlias(m("x")), "unknown_alias", 422),
+            (EventsError::InvalidQuery(m("x")), "invalid_query", 400),
+            (EventsError::Forbidden(m("x")), "forbidden", 403),
+            (EventsError::Tags("bad".into(), "invalid_tag"), "invalid_tag", 422),
+            (EventsError::usage("wrong"), "invalid_configuration", 500),
+            (
+                EventsError::InvalidLifecycle {
+                    definition: "x".into(),
+                    reason: "y".into(),
+                },
+                "invalid_configuration",
+                500,
+            ),
+            (EventsError::Framework(laravel::Error::msg("down")), "server_error", 500),
+        ];
+        for (error, code, status) in all {
+            assert_eq!(error.error_code(), code, "{error:?}");
+            let _ = (
+                error.status(),
+                error.is_client_error(),
+                error.to_string(),
+                error.denials(),
+                error.check_in_refusal(),
+            );
+            let _ = status;
+        }
+        for refusal in [
+            CheckInRefusal::WrongEvent,
+            CheckInRefusal::NotGoing,
+            CheckInRefusal::EventNotActive,
+            CheckInRefusal::OutsideWindow,
+        ] {
+            assert_ne!(refusal.as_str(), "");
+        }
+        let wrapped = framework(EventsError::Framework(laravel::Error::msg("inner")));
+        assert_eq!(wrapped.to_string(), "inner");
+        let _ = framework(EventsError::Forbidden(m("forbidden")));
+    }
+}

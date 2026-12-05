@@ -394,7 +394,7 @@ pub(crate) async fn released(event: i64, ids: &[i64]) {
             .entry(event)
             .or_default()
             .released_holds
-            .extend_from_slice(ids)
+            .extend_from_slice(ids);
     })
     .await;
 }

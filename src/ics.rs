@@ -132,7 +132,7 @@ async fn vevent(event: &Event, viewer: Option<&ModelRef>) -> Result<Vec<String>,
         && event.venue_id.is_some()
     {
         let join = translation::trans_with(&format!("{NAMESPACE}::feeds.join_online"), &[("url", url.as_str())]);
-        description = format!("{description}\n\n{join}").trim().to_owned();
+        format!("{description}\n\n{join}").trim().clone_into(&mut description);
     }
     if !description.is_empty() {
         lines.push(format!("DESCRIPTION:{}", escape(&description)));
@@ -326,7 +326,7 @@ impl Feeds {
             & Event::visibility.eq(Visibility::Public)
             & ((col("status").is_in(live) & Event::ends_at.gt(now))
                 | (col("status").is_in(cancelled) & Event::cancelled_at.ge(since)));
-        condition = condition & crate::visibility::filter_condition(&filters).await?;
+        condition &= crate::visibility::filter_condition(&filters).await?;
         let events = Event::query()
             .filter(Event::live())
             .filter(condition)
