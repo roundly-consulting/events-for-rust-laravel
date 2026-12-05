@@ -20,38 +20,56 @@
 
 # Events for Rust Laravel
 
-Events for Laravel Rust.
+Real-world events for Laravel Rust: venues, schedules in any time zone, ticket types and prices,
+RSVPs with capacity and a waitlist that can't oversell, invitations, check-in with signed QR codes,
+calendar feeds, JSON-LD and an optional JSON API. The Rust twin of
+[events-for-laravel](https://github.com/roundly-consulting/events-for-laravel), on the same tables
+and wire formats.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.2. Enable your database driver (`sqlite`, `postgres` or
+`mysql`):
 
 ```bash
-cargo add events-for-rust-laravel
+cargo add events-for-rust-laravel --features postgres
 ```
 
 ## Usage
 
-Register the provider, then use the package through its helper:
+Register your host models in their roles, with the event on the lifecycle, tags and media
+providers:
 
 ```rust
+use events_for_rust_laravel::models::Event;
 use events_for_rust_laravel::{EventsServiceProvider, events};
 
-Application::configure().with_providers(|providers| {
-    providers.add(EventsServiceProvider);
-});
-
-// Anywhere in a request, job or command:
-let greeting = events().await?.greet("Ada").await?;   // "Hello, Ada!", or "Ahoj, Ada!" in sk
+providers.add(EventsServiceProvider::new().organizer::<User>("user").attendee::<User>("user"));
+providers.add(LifecycleServiceProvider::new().subject::<Event>());
+providers.add(TagsServiceProvider::new().taggable::<Event>("event"));
+providers.add(MediaLibraryServiceProvider::default().model::<Event>());
 ```
 
-Tests swap in the fake:
+Then create, publish and fill an event:
 
 ```rust
-let fake = Arc::new(EventsFake::default());
-app.swap_as(fake.clone() as Arc<dyn EventsApi>);
-// … run the code under test …
-fake.assert_greeted("Ada");
+use events_for_rust_laravel::data::CreateEventData;
+use events_for_rust_laravel::time::ScheduleInput;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+
+let organizer = ModelRef::of(&ada);
+let mut data = CreateEventData::new(
+    "Jazz Night",
+    organizer.clone(),
+    ScheduleInput::starting("2027-02-12 20:00").lasting("PT3H"),   // wall clock in the event's zone
+);
+data.capacity = Some(120);
+let event = events().create(&data).await?;
+events().of(&event).by(Some(&organizer)).publish().await?;
+
+let guest = ModelRef::of(&bob);
+let rsvp = events().of(&event).rsvp(&guest).by(Some(&guest)).going(None, 0, None).await?;
+// RsvpStatus::Going, or Waitlisted once the 120 seats are taken
 ```
 
 <!-- roundly-docs:start -->
