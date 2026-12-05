@@ -1048,17 +1048,6 @@
         "foreign_keys": [
             {
                 "columns": [
-                    "tier_id"
-                ],
-                "foreign_table": "event_admission_tiers",
-                "foreign_columns": [
-                    "id"
-                ],
-                "on_update": "no action",
-                "on_delete": "restrict"
-            },
-            {
-                "columns": [
                     "event_id"
                 ],
                 "foreign_table": "events",
@@ -1067,6 +1056,17 @@
                 ],
                 "on_update": "no action",
                 "on_delete": "cascade"
+            },
+            {
+                "columns": [
+                    "tier_id"
+                ],
+                "foreign_table": "event_admission_tiers",
+                "foreign_columns": [
+                    "id"
+                ],
+                "on_update": "no action",
+                "on_delete": "restrict"
             }
         ]
     },

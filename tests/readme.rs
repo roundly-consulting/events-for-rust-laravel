@@ -1,60 +1,57 @@
-//! The README's usage example, run as written.
+//! The README's example, as written.
 
-use std::sync::Arc;
+mod common;
 
-use events_for_rust_laravel::{EventsApi, EventsFake, EventsServiceProvider, events};
+use common::User;
+use events_for_rust_laravel::data::CreateEventData;
+use events_for_rust_laravel::enums::{EventPhase, RsvpStatus};
+use events_for_rust_laravel::events;
+use events_for_rust_laravel::time::ScheduleInput;
 use laravel::testing::prelude::*;
-use package_toolkit_for_rust_laravel::locale;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), EventsServiceProvider).create()
-}
+#[laravel::test(app = common::create)]
+async fn the_readme_example_runs(app: Application) -> laravel::Result<()> {
+    common::freeze(&app, None);
+    let ada: User = common::user("Ada").await?;
+    let bob: User = common::user("Bob").await?;
 
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), EventsServiceProvider)
-        .with_envs([("EVENTS_REPEAT", "2")])
-        .create()
-}
+    let organizer = ModelRef::of(&ada);
+    let mut data = CreateEventData::new(
+        "Jazz Night",
+        organizer.clone(),
+        ScheduleInput::starting("2027-02-12 20:00").lasting("PT3H"),
+    );
+    data.capacity = Some(120);
+    let event = events().create(&data).await?;
+    events().of(&event).by(Some(&organizer)).publish().await?;
 
-#[laravel::test(app = create)]
-async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(events().await?.greet("Ada").await?, "Hello, Ada!");
+    let guest = ModelRef::of(&bob);
+    let rsvp = events()
+        .of(&event)
+        .rsvp(&guest)
+        .by(Some(&guest))
+        .going(None, 0, None)
+        .await?;
 
-    locale::set("sk");
-    assert_eq!(events().await?.greet("Ada").await?, "Ahoj, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(events().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(EventsFake::default());
-    app.swap_as(fake.clone() as Arc<dyn EventsApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(events().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
+    assert_eq!(rsvp.status, RsvpStatus::Going);
+    let fresh = events().find_or_fail(&event.uuid.to_string()).await?;
+    assert_eq!(events().of(&fresh).phase()?, EventPhase::Scheduled);
+    assert_eq!(fresh.seats_taken, 1);
     Ok(())
 }
 
 #[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    EventsFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "EVENTS_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), EventsServiceProvider)
-        .with_envs([("EVENTS_REPEAT", "9")])
-        .create();
+fn the_readme_shows_the_tested_example() {
+    let readme = std::fs::read_to_string(format!("{}/README.md", common::DIR)).unwrap_or_default();
+    for line in [
+        "ScheduleInput::starting(\"2027-02-12 20:00\").lasting(\"PT3H\"),",
+        "data.capacity = Some(120);",
+        "let event = events().create(&data).await?;",
+        "events().of(&event).by(Some(&organizer)).publish().await?;",
+        "let rsvp = events().of(&event).rsvp(&guest).by(Some(&guest)).going(None, 0, None).await?;",
+        "providers.add(EventsServiceProvider::new().organizer::<User>(\"user\").attendee::<User>(\"user\"));",
+    ] {
+        assert!(readme.contains(line), "the README lost: {line}");
+    }
 }

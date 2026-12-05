@@ -1,0 +1,81 @@
+{
+    "status": 200,
+    "content_type": "text/calendar; charset=utf-8",
+    "content_disposition": "attachment; filename=\"jazz-night.ics\"",
+    "lines": [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Roundly Consulting//Events for Laravel//EN",
+        "CALSCALE:GREGORIAN",
+        "BEGIN:VEVENT",
+        "UID:<event>@localhost",
+        "DTSTAMP:20270101T120000Z",
+        "SEQUENCE:3",
+        "DTSTART:20270305T183000Z",
+        "DTEND:20270305T213000Z",
+        "SUMMARY:Jazz Night",
+        "STATUS:CONFIRMED",
+        "LAST-MODIFIED:20270101T120000Z",
+        "DESCRIPTION:A live quartet.",
+        "LOCATION:Blue Note\\, Bratislava\\, SK",
+        "GEO:48.1439;17.1097",
+        "CATEGORIES:Live,Late night",
+        "ORGANIZER;CN=Ada:mailto:ada@example.com",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        ""
+    ],
+    "json_ld": {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": "Jazz Night",
+        "description": "A live quartet.",
+        "startDate": "2027-03-05T19:30:00+01:00",
+        "endDate": "2027-03-05T22:30:00+01:00",
+        "eventStatus": "https://schema.org/EventRescheduled",
+        "previousStartDate": "2027-02-12T20:00:00+01:00",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "location": {
+            "@type": "Place",
+            "name": "Blue Note",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Bratislava",
+                "addressCountry": "SK"
+            },
+            "geo": {
+                "@type": "GeoCoordinates",
+                "latitude": 48.1439,
+                "longitude": 17.1097
+            }
+        },
+        "offers": [
+            {
+                "@type": "Offer",
+                "name": "Free entry",
+                "price": "0",
+                "priceCurrency": "EUR",
+                "availability": "https://schema.org/InStock"
+            },
+            {
+                "@type": "Offer",
+                "name": "Supporter",
+                "price": "15.00",
+                "priceCurrency": "EUR",
+                "availability": "https://schema.org/InStock"
+            },
+            {
+                "@type": "Offer",
+                "name": "Patron",
+                "price": "40.00",
+                "priceCurrency": "EUR",
+                "availability": "https://schema.org/InStock"
+            }
+        ],
+        "organizer": {
+            "@type": "Organization",
+            "name": "Ada"
+        },
+        "keywords": "Live, Late night"
+    }
+}

@@ -1,0 +1,1765 @@
+{
+    "calls": [
+        {
+            "method": "POST",
+            "uri": "/api/events",
+            "actor": "ada",
+            "body": {
+                "title": {
+                    "en": "Jazz Night",
+                    "sk": "Jazzový večer"
+                },
+                "description": {
+                    "en": "A live quartet."
+                },
+                "venue": {
+                    "name": "Blue Note",
+                    "city": "Bratislava",
+                    "country": "sk",
+                    "coordinates": "48.1439,17.1097",
+                    "timezone": "Europe/Bratislava"
+                },
+                "starts_at": "2027-02-12 20:00",
+                "duration": "PT3H",
+                "capacity": 120,
+                "labels": [
+                    "Live",
+                    "Late night"
+                ],
+                "tiers": [
+                    {
+                        "name": "Free entry",
+                        "key": "free"
+                    },
+                    {
+                        "name": "Supporter",
+                        "price": "15",
+                        "currency": "EUR",
+                        "capacity": 30
+                    }
+                ],
+                "publish": true
+            },
+            "status": 201,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "scheduled",
+                    "status": "scheduled",
+                    "visibility": "public",
+                    "schema_status": "EventScheduled",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-02-12T20:00:00+01:00",
+                    "ends_at": "2027-02-12T23:00:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": null,
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-02-12",
+                    "ends_on": "2027-02-12",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": null,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1,
+                            "hidden": false
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2,
+                            "hidden": false
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 120,
+                    "counts": {
+                        "going": 0,
+                        "waitlisted": 0,
+                        "interested": 0
+                    },
+                    "viewer": {
+                        "rsvp": null,
+                        "can": {
+                            "rsvp": true,
+                            "manage": true,
+                            "check_in": true
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events",
+            "actor": "ada",
+            "body": {
+                "title": "",
+                "capacity": -1,
+                "visibility": "secret"
+            },
+            "status": 422,
+            "response": {
+                "message": "The title field is required.",
+                "code": "validation_failed",
+                "errors": {
+                    "title": [
+                        "The title field is required."
+                    ],
+                    "visibility": [
+                        "The selected visibility is invalid."
+                    ],
+                    "starts_at": [
+                        "The start field is required when first day is not present."
+                    ],
+                    "capacity": [
+                        "The capacity field must be at least 0."
+                    ]
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events",
+            "actor": null,
+            "body": {
+                "title": "Nope"
+            },
+            "status": 401,
+            "response": {
+                "message": "Unauthenticated."
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "scheduled",
+                    "schema_status": "EventScheduled",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-02-12T20:00:00+01:00",
+                    "ends_at": "2027-02-12T23:00:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": null,
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-02-12",
+                    "ends_on": "2027-02-12",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": null,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 120,
+                    "counts": {
+                        "going": 0,
+                        "waitlisted": 0
+                    },
+                    "viewer": {
+                        "rsvp": null,
+                        "can": {
+                            "rsvp": false,
+                            "manage": false,
+                            "check_in": false
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/not-a-uuid",
+            "actor": null,
+            "body": null,
+            "status": 404,
+            "response": {
+                "message": "The route api/events/not-a-uuid could not be found."
+            }
+        },
+        {
+            "method": "PUT",
+            "uri": "/api/events/<event>/rsvp",
+            "actor": "bob",
+            "body": {
+                "response": "going",
+                "tier": "free",
+                "guests": 1
+            },
+            "status": 422,
+            "response": {
+                "message": "A party here is between 1 and 1 people.",
+                "code": "invalid_guest_count"
+            }
+        },
+        {
+            "method": "PUT",
+            "uri": "/api/events/<event>/rsvp",
+            "actor": "bob",
+            "body": {
+                "response": "going",
+                "tier": "free",
+                "note": "Vegetarian"
+            },
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": 1,
+                    "status": "going",
+                    "guests": 0,
+                    "party_size": 1,
+                    "tier": {
+                        "id": 1,
+                        "key": "free",
+                        "name": "Free entry"
+                    },
+                    "note": "Vegetarian",
+                    "waitlist_position": null,
+                    "held_until": null,
+                    "amount": null,
+                    "checked_in_at": null,
+                    "checked_in_guests": null,
+                    "responded_at": "2027-01-01T13:00:00+01:00",
+                    "payment_url": null,
+                    "check_in_code": "<code>",
+                    "qr_url": "http://localhost/api/events/<event>/rsvp/qr.svg"
+                }
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>",
+            "actor": "bob",
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "scheduled",
+                    "schema_status": "EventScheduled",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-02-12T20:00:00+01:00",
+                    "ends_at": "2027-02-12T23:00:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": null,
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-02-12",
+                    "ends_on": "2027-02-12",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": null,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 119,
+                    "counts": {
+                        "going": 1,
+                        "waitlisted": 0
+                    },
+                    "viewer": {
+                        "rsvp": {
+                            "id": 1,
+                            "status": "going",
+                            "guests": 0,
+                            "party_size": 1,
+                            "tier": {
+                                "id": 1,
+                                "key": "free",
+                                "name": "Free entry"
+                            },
+                            "note": "Vegetarian",
+                            "waitlist_position": null,
+                            "held_until": null,
+                            "amount": null,
+                            "checked_in_at": null,
+                            "checked_in_guests": null,
+                            "responded_at": "2027-01-01T13:00:00+01:00",
+                            "payment_url": null,
+                            "check_in_code": "<code>",
+                            "qr_url": "http://localhost/api/events/<event>/rsvp/qr.svg"
+                        },
+                        "can": {
+                            "rsvp": true,
+                            "manage": false,
+                            "check_in": false
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/check-ins",
+            "actor": "ada",
+            "body": {
+                "code": "<code>"
+            },
+            "status": 409,
+            "response": {
+                "message": "Check-in is not open now.",
+                "code": "check_in_refused",
+                "reason": "outside_window"
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/attendees/1/check-in",
+            "actor": "ada",
+            "body": [],
+            "status": 200,
+            "response": {
+                "data": {
+                    "first_check_in": true,
+                    "guests": 0,
+                    "checked_in_at": "2027-01-01T13:00:00+01:00",
+                    "method": "manual",
+                    "attendee": {
+                        "id": 2,
+                        "type": "user"
+                    },
+                    "rsvp": {
+                        "id": 1,
+                        "status": "going",
+                        "guests": 0,
+                        "party_size": 1,
+                        "tier": {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry"
+                        },
+                        "note": "Vegetarian",
+                        "waitlist_position": null,
+                        "held_until": null,
+                        "amount": null,
+                        "checked_in_at": "2027-01-01T13:00:00+01:00",
+                        "checked_in_guests": 0,
+                        "responded_at": "2027-01-01T13:00:00+01:00",
+                        "attendee": {
+                            "id": 2,
+                            "type": "user"
+                        },
+                        "check_in_method": "manual",
+                        "checked_in_by": {
+                            "id": 1,
+                            "type": "user"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/invitations",
+            "actor": "ada",
+            "body": {
+                "person": {
+                    "type": "user",
+                    "id": 2
+                },
+                "message": "Come along"
+            },
+            "status": 201,
+            "response": {
+                "data": {
+                    "id": 1,
+                    "status": "pending",
+                    "invitee": {
+                        "id": 2,
+                        "type": "user"
+                    },
+                    "invited_by": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "message": "Come along",
+                    "expires_at": "2027-02-12T20:00:00+01:00",
+                    "responded_at": null,
+                    "sent_at": "2027-01-01T13:00:00+01:00"
+                }
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/invitations",
+            "actor": "ada",
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": [
+                    {
+                        "id": 1,
+                        "status": "pending",
+                        "invitee": {
+                            "id": 2,
+                            "type": "user"
+                        },
+                        "invited_by": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "message": "Come along",
+                        "expires_at": "2027-02-12T20:00:00+01:00",
+                        "responded_at": null,
+                        "sent_at": "2027-01-01T13:00:00+01:00"
+                    }
+                ]
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/tiers",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": [
+                    {
+                        "id": 1,
+                        "key": "free",
+                        "name": "Free entry",
+                        "description": null,
+                        "price": null,
+                        "free": true,
+                        "capacity": null,
+                        "seats_left": null,
+                        "on_sale": true,
+                        "sale_starts_at": null,
+                        "sale_ends_at": null,
+                        "min_party": 1,
+                        "max_party": null,
+                        "position": 1
+                    },
+                    {
+                        "id": 2,
+                        "key": "supporter",
+                        "name": "Supporter",
+                        "description": null,
+                        "price": {
+                            "minor": "1500",
+                            "decimal": "15.00",
+                            "currency": "EUR",
+                            "exponent": 2,
+                            "formatted": "€15.00"
+                        },
+                        "free": false,
+                        "capacity": 30,
+                        "seats_left": 30,
+                        "on_sale": true,
+                        "sale_starts_at": null,
+                        "sale_ends_at": null,
+                        "min_party": 1,
+                        "max_party": null,
+                        "position": 2
+                    }
+                ]
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/attendees",
+            "actor": "ada",
+            "body": null,
+            "status": 200,
+            "response": {
+                "current_page": 1,
+                "data": [
+                    {
+                        "id": 1,
+                        "status": "going",
+                        "guests": 0,
+                        "party_size": 1,
+                        "tier": {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry"
+                        },
+                        "note": "Vegetarian",
+                        "waitlist_position": null,
+                        "held_until": null,
+                        "amount": null,
+                        "checked_in_at": "2027-01-01T13:00:00+01:00",
+                        "checked_in_guests": 0,
+                        "responded_at": "2027-01-01T13:00:00+01:00",
+                        "attendee": {
+                            "id": 2,
+                            "type": "user"
+                        },
+                        "check_in_method": "manual",
+                        "checked_in_by": {
+                            "id": 1,
+                            "type": "user"
+                        }
+                    }
+                ],
+                "first_page_url": "http://localhost/api/events/<event>/attendees?page=1",
+                "from": 1,
+                "last_page": 1,
+                "last_page_url": "http://localhost/api/events/<event>/attendees?page=1",
+                "links": [
+                    {
+                        "url": null,
+                        "label": "&laquo; Previous",
+                        "page": null,
+                        "active": false
+                    },
+                    {
+                        "url": "http://localhost/api/events/<event>/attendees?page=1",
+                        "label": "1",
+                        "page": 1,
+                        "active": true
+                    },
+                    {
+                        "url": null,
+                        "label": "Next &raquo;",
+                        "page": null,
+                        "active": false
+                    }
+                ],
+                "next_page_url": null,
+                "path": "http://localhost/api/events/<event>/attendees",
+                "per_page": 25,
+                "prev_page_url": null,
+                "to": 1,
+                "total": 1
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/attendees",
+            "actor": "bob",
+            "body": null,
+            "status": 403,
+            "response": {
+                "message": "This action is not allowed.",
+                "code": "forbidden"
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/hosts",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": []
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events?filter[when]=upcoming",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "current_page": 1,
+                "data": [
+                    {
+                        "id": "<event>",
+                        "slug": "jazz-night",
+                        "title": "Jazz Night",
+                        "description": "A live quartet.",
+                        "phase": "scheduled",
+                        "schema_status": "EventScheduled",
+                        "attendance_mode": "offline",
+                        "starts_at": "2027-02-12T20:00:00+01:00",
+                        "ends_at": "2027-02-12T23:00:00+01:00",
+                        "doors_open_at": null,
+                        "previous_starts_at": null,
+                        "all_day": false,
+                        "timezone": "Europe/Bratislava",
+                        "starts_on": "2027-02-12",
+                        "ends_on": "2027-02-12",
+                        "venue": {
+                            "id": 1,
+                            "name": "Blue Note",
+                            "slug": "blue-note",
+                            "address": {
+                                "street": null,
+                                "city": "Bratislava",
+                                "region": null,
+                                "postal_code": null,
+                                "country": "SK",
+                                "formatted": "Bratislava, SK"
+                            },
+                            "coordinates": {
+                                "latitude": 48.1439,
+                                "longitude": 17.1097
+                            },
+                            "timezone": "Europe/Bratislava",
+                            "capacity": null,
+                            "owner": {
+                                "id": 1,
+                                "type": "user"
+                            },
+                            "distance_km": null,
+                            "deleted": false
+                        },
+                        "online_url": null,
+                        "organizer": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "category": null,
+                        "labels": [
+                            {
+                                "id": 1,
+                                "slug": "live",
+                                "name": "Live",
+                                "color": null,
+                                "icon": null
+                            },
+                            {
+                                "id": 2,
+                                "slug": "late-night",
+                                "name": "Late night",
+                                "color": null,
+                                "icon": null
+                            }
+                        ],
+                        "poster": null,
+                        "tiers": [
+                            {
+                                "id": 1,
+                                "key": "free",
+                                "name": "Free entry",
+                                "description": null,
+                                "price": null,
+                                "free": true,
+                                "capacity": null,
+                                "seats_left": null,
+                                "on_sale": true,
+                                "sale_starts_at": null,
+                                "sale_ends_at": null,
+                                "min_party": 1,
+                                "max_party": null,
+                                "position": 1
+                            },
+                            {
+                                "id": 2,
+                                "key": "supporter",
+                                "name": "Supporter",
+                                "description": null,
+                                "price": {
+                                    "minor": "1500",
+                                    "decimal": "15.00",
+                                    "currency": "EUR",
+                                    "exponent": 2,
+                                    "formatted": "€15.00"
+                                },
+                                "free": false,
+                                "capacity": 30,
+                                "seats_left": 30,
+                                "on_sale": true,
+                                "sale_starts_at": null,
+                                "sale_ends_at": null,
+                                "min_party": 1,
+                                "max_party": null,
+                                "position": 2
+                            }
+                        ],
+                        "capacity": 120,
+                        "seats_left": 119,
+                        "counts": {
+                            "going": 1,
+                            "waitlisted": 0
+                        },
+                        "viewer": {
+                            "rsvp": null
+                        },
+                        "links": {
+                            "self": "http://localhost/api/events/<event>",
+                            "ics": "http://localhost/api/events/<event>/calendar.ics",
+                            "url": null
+                        }
+                    }
+                ],
+                "first_page_url": "http://localhost/api/events?filter%5Bwhen%5D=upcoming&page=1",
+                "from": 1,
+                "last_page": 1,
+                "last_page_url": "http://localhost/api/events?filter%5Bwhen%5D=upcoming&page=1",
+                "links": [
+                    {
+                        "url": null,
+                        "label": "&laquo; Previous",
+                        "page": null,
+                        "active": false
+                    },
+                    {
+                        "url": "http://localhost/api/events?filter%5Bwhen%5D=upcoming&page=1",
+                        "label": "1",
+                        "page": 1,
+                        "active": true
+                    },
+                    {
+                        "url": null,
+                        "label": "Next &raquo;",
+                        "page": null,
+                        "active": false
+                    }
+                ],
+                "next_page_url": null,
+                "path": "http://localhost/api/events",
+                "per_page": 15,
+                "prev_page_url": null,
+                "to": 1,
+                "total": 1
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events?filter[nope]=1",
+            "actor": null,
+            "body": null,
+            "status": 400,
+            "response": {
+                "message": "Requested filter(s) `nope` are not allowed. Allowed filter(s) are `mine, when, from, to, date, near, category, labels, organizer, venue, mode, free, available, search, status`."
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events?sort=distance",
+            "actor": null,
+            "body": null,
+            "status": 400,
+            "response": {
+                "message": "Sorting by distance needs filter[near].",
+                "code": "invalid_query"
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/event-venues",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "current_page": 1,
+                "data": [
+                    {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": null,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    }
+                ],
+                "first_page_url": "http://localhost/api/event-venues?page=1",
+                "from": 1,
+                "last_page": 1,
+                "last_page_url": "http://localhost/api/event-venues?page=1",
+                "links": [
+                    {
+                        "url": null,
+                        "label": "&laquo; Previous",
+                        "page": null,
+                        "active": false
+                    },
+                    {
+                        "url": "http://localhost/api/event-venues?page=1",
+                        "label": "1",
+                        "page": 1,
+                        "active": true
+                    },
+                    {
+                        "url": null,
+                        "label": "Next &raquo;",
+                        "page": null,
+                        "active": false
+                    }
+                ],
+                "next_page_url": null,
+                "path": "http://localhost/api/event-venues",
+                "per_page": 25,
+                "prev_page_url": null,
+                "to": 1,
+                "total": 1
+            }
+        },
+        {
+            "method": "PATCH",
+            "uri": "/api/event-venues/1",
+            "actor": "ada",
+            "body": {
+                "capacity": 200,
+                "shared": true
+            },
+            "status": 422,
+            "response": {
+                "message": "The shared field is prohibited.",
+                "code": "validation_failed",
+                "errors": {
+                    "shared": [
+                        "The shared field is prohibited."
+                    ]
+                }
+            }
+        },
+        {
+            "method": "PATCH",
+            "uri": "/api/event-venues/1",
+            "actor": "ada",
+            "body": {
+                "capacity": 200
+            },
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": 1,
+                    "name": "Blue Note",
+                    "slug": "blue-note",
+                    "address": {
+                        "street": null,
+                        "city": "Bratislava",
+                        "region": null,
+                        "postal_code": null,
+                        "country": "SK",
+                        "formatted": "Bratislava, SK"
+                    },
+                    "coordinates": {
+                        "latitude": 48.1439,
+                        "longitude": 17.1097
+                    },
+                    "timezone": "Europe/Bratislava",
+                    "capacity": 200,
+                    "owner": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "distance_km": null,
+                    "deleted": false
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/cancel",
+            "actor": "bob",
+            "body": {
+                "reason": "Mine now"
+            },
+            "status": 403,
+            "response": {
+                "message": "This action is not allowed.",
+                "code": "forbidden"
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/tiers",
+            "actor": "ada",
+            "body": {
+                "name": "Patron",
+                "key": "patron",
+                "price": "40",
+                "currency": "EUR",
+                "capacity": 5,
+                "max_party": 2
+            },
+            "status": 201,
+            "response": {
+                "data": {
+                    "id": 3,
+                    "key": "patron",
+                    "name": "Patron",
+                    "description": null,
+                    "price": {
+                        "minor": "4000",
+                        "decimal": "40.00",
+                        "currency": "EUR",
+                        "exponent": 2,
+                        "formatted": "€40.00"
+                    },
+                    "free": false,
+                    "capacity": 5,
+                    "seats_left": 5,
+                    "on_sale": true,
+                    "sale_starts_at": null,
+                    "sale_ends_at": null,
+                    "min_party": 1,
+                    "max_party": 2,
+                    "position": 3,
+                    "hidden": false
+                }
+            }
+        },
+        {
+            "method": "PATCH",
+            "uri": "/api/events/<event>/tiers/patron",
+            "actor": "ada",
+            "body": {
+                "price": "-3"
+            },
+            "status": 422,
+            "response": {
+                "message": "The price field format is invalid.",
+                "code": "validation_failed",
+                "errors": {
+                    "price": [
+                        "The price field format is invalid."
+                    ]
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/postpone",
+            "actor": "ada",
+            "body": {
+                "reason": "Storm"
+            },
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "postponed",
+                    "status": "postponed",
+                    "visibility": "public",
+                    "schema_status": "EventPostponed",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-02-12T20:00:00+01:00",
+                    "ends_at": "2027-02-12T23:00:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": null,
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-02-12",
+                    "ends_on": "2027-02-12",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": 200,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1,
+                            "hidden": false
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2,
+                            "hidden": false
+                        },
+                        {
+                            "id": 3,
+                            "key": "patron",
+                            "name": "Patron",
+                            "description": null,
+                            "price": {
+                                "minor": "4000",
+                                "decimal": "40.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€40.00"
+                            },
+                            "free": false,
+                            "capacity": 5,
+                            "seats_left": 5,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": 2,
+                            "position": 3,
+                            "hidden": false
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 119,
+                    "counts": {
+                        "going": 1,
+                        "waitlisted": 0,
+                        "interested": 0
+                    },
+                    "viewer": {
+                        "rsvp": null,
+                        "can": {
+                            "rsvp": true,
+                            "manage": true,
+                            "check_in": true
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        },
+        {
+            "method": "PUT",
+            "uri": "/api/events/<event>/rsvp",
+            "actor": "bob",
+            "body": {
+                "response": "interested"
+            },
+            "status": 409,
+            "response": {
+                "message": "A checked-in attendee cannot leave the event.",
+                "code": "invalid_rsvp_transition"
+            }
+        },
+        {
+            "method": "DELETE",
+            "uri": "/api/events/<event>/rsvp",
+            "actor": "bob",
+            "body": null,
+            "status": 409,
+            "response": {
+                "message": "A checked-in attendee cannot leave the event.",
+                "code": "invalid_rsvp_transition"
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/reschedule",
+            "actor": "ada",
+            "body": {
+                "starts_at": "2027-03-05 19:30"
+            },
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "rescheduled",
+                    "status": "rescheduled",
+                    "visibility": "public",
+                    "schema_status": "EventRescheduled",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-03-05T19:30:00+01:00",
+                    "ends_at": "2027-03-05T22:30:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": "2027-02-12T20:00:00+01:00",
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-03-05",
+                    "ends_on": "2027-03-05",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": 200,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1,
+                            "hidden": false
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2,
+                            "hidden": false
+                        },
+                        {
+                            "id": 3,
+                            "key": "patron",
+                            "name": "Patron",
+                            "description": null,
+                            "price": {
+                                "minor": "4000",
+                                "decimal": "40.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€40.00"
+                            },
+                            "free": false,
+                            "capacity": 5,
+                            "seats_left": 5,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": 2,
+                            "position": 3,
+                            "hidden": false
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 119,
+                    "counts": {
+                        "going": 1,
+                        "waitlisted": 0,
+                        "interested": 0
+                    },
+                    "viewer": {
+                        "rsvp": null,
+                        "can": {
+                            "rsvp": true,
+                            "manage": true,
+                            "check_in": true
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/hosts",
+            "actor": "ada",
+            "body": {
+                "person": {
+                    "type": "user",
+                    "id": 2
+                }
+            },
+            "status": 201,
+            "response": {
+                "data": {
+                    "id": 2,
+                    "type": "user"
+                }
+            }
+        },
+        {
+            "method": "POST",
+            "uri": "/api/events/<event>/hosts",
+            "actor": "ada",
+            "body": {
+                "person": {
+                    "type": "robot",
+                    "id": 2
+                }
+            },
+            "status": 422,
+            "response": {
+                "message": "The referenced record does not exist.",
+                "code": "unknown_alias"
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>/hosts",
+            "actor": null,
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": [
+                    {
+                        "id": 2,
+                        "type": "user"
+                    }
+                ]
+            }
+        },
+        {
+            "method": "GET",
+            "uri": "/api/events/<event>",
+            "actor": "ada",
+            "body": null,
+            "status": 200,
+            "response": {
+                "data": {
+                    "id": "<event>",
+                    "slug": "jazz-night",
+                    "title": "Jazz Night",
+                    "description": "A live quartet.",
+                    "phase": "rescheduled",
+                    "status": "rescheduled",
+                    "visibility": "public",
+                    "schema_status": "EventRescheduled",
+                    "attendance_mode": "offline",
+                    "starts_at": "2027-03-05T19:30:00+01:00",
+                    "ends_at": "2027-03-05T22:30:00+01:00",
+                    "doors_open_at": null,
+                    "previous_starts_at": "2027-02-12T20:00:00+01:00",
+                    "all_day": false,
+                    "timezone": "Europe/Bratislava",
+                    "starts_on": "2027-03-05",
+                    "ends_on": "2027-03-05",
+                    "venue": {
+                        "id": 1,
+                        "name": "Blue Note",
+                        "slug": "blue-note",
+                        "address": {
+                            "street": null,
+                            "city": "Bratislava",
+                            "region": null,
+                            "postal_code": null,
+                            "country": "SK",
+                            "formatted": "Bratislava, SK"
+                        },
+                        "coordinates": {
+                            "latitude": 48.1439,
+                            "longitude": 17.1097
+                        },
+                        "timezone": "Europe/Bratislava",
+                        "capacity": 200,
+                        "owner": {
+                            "id": 1,
+                            "type": "user"
+                        },
+                        "distance_km": null,
+                        "deleted": false
+                    },
+                    "online_url": null,
+                    "organizer": {
+                        "id": 1,
+                        "type": "user"
+                    },
+                    "hosts": [
+                        {
+                            "id": 2,
+                            "type": "user"
+                        }
+                    ],
+                    "category": null,
+                    "labels": [
+                        {
+                            "id": 1,
+                            "slug": "live",
+                            "name": "Live",
+                            "color": null,
+                            "icon": null
+                        },
+                        {
+                            "id": 2,
+                            "slug": "late-night",
+                            "name": "Late night",
+                            "color": null,
+                            "icon": null
+                        }
+                    ],
+                    "poster": null,
+                    "tiers": [
+                        {
+                            "id": 1,
+                            "key": "free",
+                            "name": "Free entry",
+                            "description": null,
+                            "price": null,
+                            "free": true,
+                            "capacity": null,
+                            "seats_left": null,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 1,
+                            "hidden": false
+                        },
+                        {
+                            "id": 2,
+                            "key": "supporter",
+                            "name": "Supporter",
+                            "description": null,
+                            "price": {
+                                "minor": "1500",
+                                "decimal": "15.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€15.00"
+                            },
+                            "free": false,
+                            "capacity": 30,
+                            "seats_left": 30,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": null,
+                            "position": 2,
+                            "hidden": false
+                        },
+                        {
+                            "id": 3,
+                            "key": "patron",
+                            "name": "Patron",
+                            "description": null,
+                            "price": {
+                                "minor": "4000",
+                                "decimal": "40.00",
+                                "currency": "EUR",
+                                "exponent": 2,
+                                "formatted": "€40.00"
+                            },
+                            "free": false,
+                            "capacity": 5,
+                            "seats_left": 5,
+                            "on_sale": true,
+                            "sale_starts_at": null,
+                            "sale_ends_at": null,
+                            "min_party": 1,
+                            "max_party": 2,
+                            "position": 3,
+                            "hidden": false
+                        }
+                    ],
+                    "capacity": 120,
+                    "seats_left": 119,
+                    "counts": {
+                        "going": 1,
+                        "waitlisted": 0,
+                        "interested": 0
+                    },
+                    "viewer": {
+                        "rsvp": null,
+                        "can": {
+                            "rsvp": true,
+                            "manage": true,
+                            "check_in": true
+                        }
+                    },
+                    "links": {
+                        "self": "http://localhost/api/events/<event>",
+                        "ics": "http://localhost/api/events/<event>/calendar.ics",
+                        "url": null
+                    }
+                }
+            }
+        }
+    ]
+}

@@ -4,7 +4,11 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 #[test]
 fn runtime_dependencies_follow_the_policy() {
-    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(DIR, &["async-trait"]);
+    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(
+        DIR,
+        // Named exceptions (D9/D10) through crypto (rsa) and media-library (image + its adler32).
+        &["async-trait", "rsa", "image", "simd-adler32"],
+    );
 }
 
 #[test]
@@ -19,5 +23,5 @@ fn every_language_has_the_same_lines() {
 
 #[test]
 fn the_manager_reaches_every_action() {
-    testing_for_rust_laravel::api::assert_manager_reaches_every_action(DIR, 1);
+    testing_for_rust_laravel::api::assert_manager_reaches_every_action(DIR, 45);
 }
