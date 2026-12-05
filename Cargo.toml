@@ -1,32 +1,95 @@
 [package]
-name = "package-template-for-rust-laravel"
+name = "events-for-rust-laravel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Package Template for Laravel Rust."
+description = "Real-world events for Laravel Rust: venues with near-me search, ticket types priced in Money, RSVPs with a race-free waitlist, QR check-in, invitations, iCalendar feeds and JSON-LD."
 license = "MIT"
 authors = ["Andrej Mihaliak <andrej@mihaliak.com>"]
-repository = "https://github.com/roundly-consulting/package-template-for-rust-laravel"
-homepage = "https://roundly-consulting.com/open-source/docs/package-template-for-rust-laravel"
-documentation = "https://docs.rs/package-template-for-rust-laravel"
+repository = "https://github.com/roundly-consulting/events-for-rust-laravel"
+homepage = "https://roundly-consulting.com/open-source/docs/events-for-rust-laravel"
+documentation = "https://docs.rs/events-for-rust-laravel"
 readme = "README.md"
-keywords = ["laravel", "laravel-rust"]
-categories = ["web-programming"]
-include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
+keywords = ["laravel", "laravel-rust", "events", "rsvp", "icalendar"]
+categories = ["web-programming", "database"]
+include = ["src/**", "resources/**", "database/**", "build.rs", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 
-# A crate with models and migrations adds the driver passthrough features and docs.rs metadata
-# (see the rust-laravel-package-developer skill, "Cargo.toml"), sets FEATURES: sqlite in both
-# workflows, and uncomments the PostgreSQL leg in run-tests.yml.
+[features]
+## Standalone builds, tests and docs.rs only: a database driver for `laravel-rust`. The host's own
+## driver feature completes the build.
+sqlite = [
+    "laravel-rust/database-sqlite",
+    "package-toolkit-for-rust-laravel/sqlite",
+    "geolocation-for-rust-laravel/sqlite",
+    "lifecycle-for-rust-laravel/sqlite",
+    "media-library-for-rust-laravel/sqlite",
+    "money-for-rust-laravel/sqlite",
+    "qr-for-rust-laravel/sqlite",
+    "query-builder-for-rust-laravel/sqlite",
+    "sluggable-for-rust-laravel/sqlite",
+    "tags-for-rust-laravel/sqlite",
+    "translatable-for-rust-laravel/sqlite",
+]
+postgres = [
+    "laravel-rust/database-postgres",
+    "package-toolkit-for-rust-laravel/postgres",
+    "geolocation-for-rust-laravel/postgres",
+    "lifecycle-for-rust-laravel/postgres",
+    "media-library-for-rust-laravel/postgres",
+    "money-for-rust-laravel/postgres",
+    "qr-for-rust-laravel/postgres",
+    "query-builder-for-rust-laravel/postgres",
+    "sluggable-for-rust-laravel/postgres",
+    "tags-for-rust-laravel/postgres",
+    "translatable-for-rust-laravel/postgres",
+]
+mysql = [
+    "laravel-rust/database-mysql",
+    "package-toolkit-for-rust-laravel/mysql",
+    "geolocation-for-rust-laravel/mysql",
+    "lifecycle-for-rust-laravel/mysql",
+    "media-library-for-rust-laravel/mysql",
+    "money-for-rust-laravel/mysql",
+    "qr-for-rust-laravel/mysql",
+    "query-builder-for-rust-laravel/mysql",
+    "sluggable-for-rust-laravel/mysql",
+    "tags-for-rust-laravel/mysql",
+    "translatable-for-rust-laravel/mysql",
+]
+
+[package.metadata.docs.rs]
+features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel" }
+laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
+enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
+crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
+geolocation-for-rust-laravel = { version = "0.1", path = "../geolocation-for-rust-laravel" }
+lifecycle-for-rust-laravel = { version = "0.1", path = "../lifecycle-for-rust-laravel" }
+media-library-for-rust-laravel = { version = "0.1", path = "../media-library-for-rust-laravel" }
+money-for-rust-laravel = { version = "0.1", path = "../money-for-rust-laravel" }
+qr-for-rust-laravel = { version = "0.1", path = "../qr-for-rust-laravel" }
+query-builder-for-rust-laravel = { version = "0.1", path = "../query-builder-for-rust-laravel" }
+sluggable-for-rust-laravel = { version = "0.1", path = "../sluggable-for-rust-laravel" }
+tags-for-rust-laravel = { version = "0.1", path = "../tags-for-rust-laravel" }
+translatable-for-rust-laravel = { version = "0.1", path = "../translatable-for-rust-laravel" }
+futures-util = "0.3"
+hex = "0.4"
+percent-encoding = "2"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+subtle = "2.6"
+thiserror = "2"
+tracing = "0.1"
+url = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints.rust]
 unsafe_code = "forbid"

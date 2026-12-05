@@ -1,0 +1,743 @@
+{
+    "cases": [
+        {
+            "input": {
+                "label": "naked wall clock",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-07-01 19:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-07-01T17:00:00Z",
+                    "ends_at": "2026-07-01T19:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "with seconds",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-07-01 19:00:30",
+                "ends_at": "2026-07-01 22:15:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-07-01T17:00:30Z",
+                    "ends_at": "2026-07-01T20:15:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "t separator",
+                "timezone": "America/New_York",
+                "starts_at": "2026-07-01T19:00",
+                "ends_at": "2026-07-01T21:30:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "America/New_York",
+                    "starts_at": "2026-07-01T23:00:00Z",
+                    "ends_at": "2026-07-02T01:30:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "utc offset z",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-07-01T17:00:00Z",
+                "ends_at": "2026-07-01T19:00:00Z"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-07-01T17:00:00Z",
+                    "ends_at": "2026-07-01T19:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "explicit offset",
+                "timezone": "Asia/Tokyo",
+                "starts_at": "2026-07-01T10:00:00+02:00",
+                "ends_at": "2026-07-01T12:00:00-04:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Asia/Tokyo",
+                    "starts_at": "2026-07-01T08:00:00Z",
+                    "ends_at": "2026-07-01T16:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "date only",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-07-01"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-06-30T22:00:00Z",
+                    "ends_at": "2026-07-01T00:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "dst gap refused",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-03-29 02:30"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time 2026-03-29 02:30 does not exist in Europe/Bratislava (the clocks skip it)."
+            }
+        },
+        {
+            "input": {
+                "label": "dst gap us",
+                "timezone": "America/New_York",
+                "starts_at": "2026-03-08 02:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time 2026-03-08 02:00 does not exist in America/New_York (the clocks skip it)."
+            }
+        },
+        {
+            "input": {
+                "label": "dst overlap earlier",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-10-25 02:30",
+                "duration": "PT1H"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-10-25T00:30:00Z",
+                    "ends_at": "2026-10-25T01:30:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "dst overlap us",
+                "timezone": "America/New_York",
+                "starts_at": "2026-11-01 01:15",
+                "ends_at": "2026-11-01 03:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "America/New_York",
+                    "starts_at": "2026-11-01T05:15:00Z",
+                    "ends_at": "2026-11-01T08:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "half hour fall back",
+                "timezone": "Australia/Lord_Howe",
+                "starts_at": "2026-04-05 01:45",
+                "duration": "PT2H"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Australia/Lord_Howe",
+                    "starts_at": "2026-04-04T14:45:00Z",
+                    "ends_at": "2026-04-04T16:45:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "default duration",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-01T12:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "iso duration",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "PT3H30M"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-01T13:30:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "iso days",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-03-28 12:00",
+                "duration": "P2D"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-03-28T11:00:00Z",
+                    "ends_at": "2026-03-30T11:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "iso week",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "P1W"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-08T10:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "lenient hours",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "3 hours"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-01T13:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "lenient minutes",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "90 minutes"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-01T11:30:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "lenient mixed",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "1 day 2 hours"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-07-02T12:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "zero duration",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "PT0S"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The duration \"PT0S\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "nonsense duration",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "duration": "nonsense"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The duration \"nonsense\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "end before start",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "ends_at": "2026-07-01 09:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The event must end after it starts."
+            }
+        },
+        {
+            "input": {
+                "label": "end equals start",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "ends_at": "2026-07-01 10:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The event must end after it starts."
+            }
+        },
+        {
+            "input": {
+                "label": "thirty one days",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "ends_at": "2026-08-01 10:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T10:00:00Z",
+                    "ends_at": "2026-08-01T10:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "too long",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 10:00",
+                "ends_at": "2026-08-01 10:00:01"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "An event may not last longer than P31D."
+            }
+        },
+        {
+            "input": {
+                "label": "max across dst local",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-03-20 10:00",
+                "ends_at": "2026-04-20 10:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-03-20T09:00:00Z",
+                    "ends_at": "2026-04-20T08:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "max across dst elapsed",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-10-20 10:00",
+                "ends_at": "2026-11-20 10:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-10-20T08:00:00Z",
+                    "ends_at": "2026-11-20T09:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "max across dst elapsed over",
+                "timezone": "Europe/Bratislava",
+                "starts_at": "2026-10-20 10:00",
+                "ends_at": "2026-11-20 10:00:01"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "An event may not last longer than P31D."
+            }
+        },
+        {
+            "input": {
+                "label": "doors ok",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 20:00",
+                "doors_open_at": "2026-07-01 19:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T20:00:00Z",
+                    "ends_at": "2026-07-01T22:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": "2026-07-01T19:00:00Z"
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "doors at start",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 20:00",
+                "doors_open_at": "2026-07-01 20:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T20:00:00Z",
+                    "ends_at": "2026-07-01T22:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": "2026-07-01T20:00:00Z"
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "doors twelve hours",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 20:00",
+                "doors_open_at": "2026-07-01 08:00"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T20:00:00Z",
+                    "ends_at": "2026-07-01T22:00:00Z",
+                    "all_day": false,
+                    "doors_open_at": "2026-07-01T08:00:00Z"
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "doors too early",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 20:00",
+                "doors_open_at": "2026-07-01 07:59"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "Doors must open within 12 hours before the start."
+            }
+        },
+        {
+            "input": {
+                "label": "doors after start",
+                "timezone": "UTC",
+                "starts_at": "2026-07-01 20:00",
+                "doors_open_at": "2026-07-01 20:01"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "Doors must open within 12 hours before the start."
+            }
+        },
+        {
+            "input": {
+                "label": "no start",
+                "timezone": "UTC"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The event needs a start time."
+            }
+        },
+        {
+            "input": {
+                "label": "bad timezone",
+                "timezone": "Mars/Olympus",
+                "starts_at": "2026-07-01 10:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The timezone \"Mars/Olympus\" is not a valid IANA timezone."
+            }
+        },
+        {
+            "input": {
+                "label": "empty start",
+                "timezone": "UTC",
+                "starts_at": "   "
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time \"\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "garbage start",
+                "timezone": "UTC",
+                "starts_at": "not a date"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time \"not a date\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "impossible date",
+                "timezone": "UTC",
+                "starts_at": "2026-02-30 10:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time \"2026-02-30 10:00:00\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "all day single",
+                "timezone": "Europe/Bratislava",
+                "all_day_from": "2026-07-01"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-06-30T22:00:00Z",
+                    "ends_at": "2026-07-01T22:00:00Z",
+                    "all_day": true,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "all day range",
+                "timezone": "America/New_York",
+                "all_day_from": "2026-07-01",
+                "all_day_through": "2026-07-03"
+            },
+            "result": {
+                "value": {
+                    "timezone": "America/New_York",
+                    "starts_at": "2026-07-01T04:00:00Z",
+                    "ends_at": "2026-07-04T04:00:00Z",
+                    "all_day": true,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "all day over dst",
+                "timezone": "Europe/Bratislava",
+                "all_day_from": "2026-03-28",
+                "all_day_through": "2026-03-29"
+            },
+            "result": {
+                "value": {
+                    "timezone": "Europe/Bratislava",
+                    "starts_at": "2026-03-27T23:00:00Z",
+                    "ends_at": "2026-03-29T22:00:00Z",
+                    "all_day": true,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "all day reversed",
+                "timezone": "UTC",
+                "all_day_from": "2026-07-03",
+                "all_day_through": "2026-07-01"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The last day must not come before the first day."
+            }
+        },
+        {
+            "input": {
+                "label": "all day bad date",
+                "timezone": "UTC",
+                "all_day_from": "2026-13-01"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time \"2026-13-01\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "all day loose date",
+                "timezone": "UTC",
+                "all_day_from": "2026-7-1"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "The time \"2026-7-1\" could not be read."
+            }
+        },
+        {
+            "input": {
+                "label": "all day doors",
+                "timezone": "UTC",
+                "all_day_from": "2026-07-01",
+                "doors_open_at": "2026-07-01 08:00"
+            },
+            "result": {
+                "error": "invalid_schedule",
+                "message": "An all-day event has no doors time."
+            }
+        },
+        {
+            "input": {
+                "label": "all day too long",
+                "timezone": "UTC",
+                "all_day_from": "2026-07-01",
+                "all_day_through": "2026-07-31"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T00:00:00Z",
+                    "ends_at": "2026-08-01T00:00:00Z",
+                    "all_day": true,
+                    "doors_open_at": null
+                }
+            }
+        },
+        {
+            "input": {
+                "label": "all day longest",
+                "timezone": "UTC",
+                "all_day_from": "2026-07-01",
+                "all_day_through": "2026-07-30"
+            },
+            "result": {
+                "value": {
+                    "timezone": "UTC",
+                    "starts_at": "2026-07-01T00:00:00Z",
+                    "ends_at": "2026-07-31T00:00:00Z",
+                    "all_day": true,
+                    "doors_open_at": null
+                }
+            }
+        }
+    ],
+    "iso_durations": [
+        {
+            "input": "PT2H",
+            "valid": true
+        },
+        {
+            "input": "PT3H30M",
+            "valid": true
+        },
+        {
+            "input": "P1D",
+            "valid": true
+        },
+        {
+            "input": "P1W",
+            "valid": true
+        },
+        {
+            "input": "P1DT2H",
+            "valid": true
+        },
+        {
+            "input": "PT90M",
+            "valid": true
+        },
+        {
+            "input": "PT0S",
+            "valid": true
+        },
+        {
+            "input": "P",
+            "valid": false
+        },
+        {
+            "input": "PT",
+            "valid": false
+        },
+        {
+            "input": "P1Y",
+            "valid": true
+        },
+        {
+            "input": "P1M",
+            "valid": true
+        },
+        {
+            "input": "PT1.5H",
+            "valid": false
+        },
+        {
+            "input": "pt2h",
+            "valid": false
+        },
+        {
+            "input": "2 hours",
+            "valid": false
+        },
+        {
+            "input": "-PT1H",
+            "valid": false
+        },
+        {
+            "input": "",
+            "valid": false
+        }
+    ]
+}

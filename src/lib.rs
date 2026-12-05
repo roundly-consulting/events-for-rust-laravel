@@ -1,39 +1,51 @@
-//! Package Template for Laravel Rust.
-//!
-//! The public API comes in three layers that run the same code:
-//!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
-//! - [`actions`]: the use cases themselves.
-//!
-//! Register [`PackageTemplateServiceProvider`] in your application:
-//!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
-//! });
-//! ```
-
-use laravel::container::Inject;
+//! Real-world events for Laravel Rust.
+#![cfg_attr(not(test), allow(dead_code))]
 
 pub mod actions;
+pub mod codes;
+mod commands;
 mod config;
-mod contract;
+pub mod data;
+mod doctor;
+pub mod enums;
+pub mod error;
+pub mod events;
 mod fake;
+mod hosts;
+pub mod ics;
+pub mod input;
+pub mod json_ld;
+pub mod lifecycle;
+mod listeners;
 mod manager;
+pub mod models;
+pub mod notices;
+mod payments;
+pub mod policy;
+mod posters;
 mod provider;
+mod seats;
+mod text;
+pub mod time;
+mod transitions;
+mod urls;
+pub mod visibility;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use config::EventsConfig;
+pub use error::EventsError;
+pub use fake::{EventsFake, RecordedEventOperation};
+pub use hosts::{Attendee, Organizer};
+pub use ics::{Feeds, IcsCalendar};
+pub use lifecycle::{DefaultEventLifecycle, EventLifecycle};
+pub use manager::{
+    EventAttendees, EventHandle, EventHosts, EventInvitations, EventLabels, EventTiers, EventWaitlist, EventsManager,
+    Invitations, PendingRsvp, Rsvps, Venues, events,
+};
+pub use notices::{DeliversEventNotices, EventNotice, MailNotices};
+pub use payments::{CollectsAdmissionPayment, NoPaymentCollector, RequestAdmissionPaymentJob};
+pub use policy::{EventsGate, PolicyGate};
+pub use provider::EventsServiceProvider;
+pub use urls::{EventUrls, TemplateEventUrls, check_in_qr};
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+/// The translation namespace: `events::messages.event_not_found`.
+pub const NAMESPACE: &str = "events";

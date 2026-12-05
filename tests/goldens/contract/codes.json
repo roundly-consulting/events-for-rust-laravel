@@ -1,0 +1,402 @@
+{
+    "check_in": {
+        "hash": {
+            "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+            "sha256": "a8634a9d8b129ab58a7f51d652ea36d919c3e8559c26c59f94a6d72b3d13b68d"
+        },
+        "extract": [
+            {
+                "input": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+                "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+            },
+            {
+                "input": "  ev1-abcdefghijklmnopqrstuvwxyz234567  ",
+                "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+            },
+            {
+                "input": "https://example.com/check-in?c=EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+                "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+            },
+            {
+                "input": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567XYZ",
+                "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+            },
+            {
+                "input": "EV1-ABC",
+                "code": null
+            },
+            {
+                "input": "EV2-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+                "code": null
+            },
+            {
+                "input": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ23456",
+                "code": null
+            },
+            {
+                "input": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234561",
+                "code": null
+            },
+            {
+                "input": "",
+                "code": null
+            },
+            {
+                "input": "\tEV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567\n",
+                "code": "EV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+            }
+        ]
+    },
+    "invitation_tokens": [
+        {
+            "input": "INV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+            "hash": "411436836a9763083ec9bfb525a8acee67c7e209d26ebd3b49506a7f0f14f995"
+        },
+        {
+            "input": " inv1-abcdefghijklmnopqrstuvwxyz234567 ",
+            "hash": "411436836a9763083ec9bfb525a8acee67c7e209d26ebd3b49506a7f0f14f995"
+        },
+        {
+            "input": "INV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ23456",
+            "hash": null
+        },
+        {
+            "input": "INV1-ABCDEFGHIJKLMNOPQRSTUVWXYZ2345678",
+            "hash": null
+        },
+        {
+            "input": "nope",
+            "hash": null
+        },
+        {
+            "input": "",
+            "hash": null
+        }
+    ],
+    "tier_keys": [
+        {
+            "name": {
+                "en": "General admission"
+            },
+            "key": {
+                "value": "general-admission"
+            }
+        },
+        {
+            "name": {
+                "en": "VIP & Friends",
+                "sk": "VIP"
+            },
+            "key": {
+                "value": "vip-friends"
+            }
+        },
+        {
+            "name": {
+                "sk": "Študent"
+            },
+            "key": {
+                "value": "student"
+            }
+        },
+        {
+            "name": {
+                "en": "  Early   Bird  "
+            },
+            "key": {
+                "value": "early-bird"
+            }
+        },
+        {
+            "name": {
+                "en": "!!!"
+            },
+            "key": {
+                "error": "invalid_tier",
+                "message": "The ticket type key \"\" may contain lowercase letters, digits and dashes only."
+            }
+        },
+        {
+            "name": {
+                "en": "long long long long long long long long long long long long long long long long long long long long "
+            },
+            "key": {
+                "value": "long-long-long-long-long-long-long-long-long-long-long-long-long"
+            }
+        },
+        {
+            "name": {
+                "en": "Žltý lístok"
+            },
+            "key": {
+                "value": "zlty-listok"
+            }
+        }
+    ],
+    "prices": [
+        {
+            "input": "25",
+            "price": {
+                "value": {
+                    "minor": "2500",
+                    "decimal": "25.00",
+                    "currency": "EUR"
+                }
+            }
+        },
+        {
+            "input": "25.50",
+            "price": {
+                "value": {
+                    "minor": "2550",
+                    "decimal": "25.50",
+                    "currency": "EUR"
+                }
+            }
+        },
+        {
+            "input": " 9.99 ",
+            "price": {
+                "value": {
+                    "minor": "999",
+                    "decimal": "9.99",
+                    "currency": "EUR"
+                }
+            }
+        },
+        {
+            "input": "0",
+            "price": {
+                "value": null
+            }
+        },
+        {
+            "input": "0.00",
+            "price": {
+                "value": null
+            }
+        },
+        {
+            "input": "-1",
+            "price": {
+                "error": "invalid_tier",
+                "message": "The price may not be negative."
+            }
+        },
+        {
+            "input": "abc",
+            "price": {
+                "error": "invalid_tier",
+                "message": "The price may not be negative."
+            }
+        },
+        {
+            "input": "1.234",
+            "price": {
+                "error": "invalid_tier",
+                "message": "The price may not be negative."
+            }
+        },
+        {
+            "input": "1000000",
+            "price": {
+                "value": {
+                    "minor": "100000000",
+                    "decimal": "1000000.00",
+                    "currency": "EUR"
+                }
+            }
+        }
+    ],
+    "text": [
+        {
+            "input": "Plain",
+            "line": "Plain",
+            "block": "Plain"
+        },
+        {
+            "input": "  padded  ",
+            "line": "padded",
+            "block": "padded"
+        },
+        {
+            "input": "tab\tand\nnew line",
+            "line": "tab and new line",
+            "block": "tab\tand\nnew line"
+        },
+        {
+            "input": "nul\u0000byte",
+            "line": "nul byte",
+            "block": "nulbyte"
+        },
+        {
+            "input": "bell\u0007x",
+            "line": "bell x",
+            "block": "bellx"
+        },
+        {
+            "input": "delx",
+            "line": "del x",
+            "block": "delx"
+        },
+        {
+            "input": "\r\n",
+            "line": "",
+            "block": ""
+        }
+    ],
+    "online_urls": [
+        {
+            "input": "https://meet.example.com/abc",
+            "url": {
+                "value": "https://meet.example.com/abc"
+            }
+        },
+        {
+            "input": " http://example.com ",
+            "url": {
+                "value": "http://example.com"
+            }
+        },
+        {
+            "input": "ftp://example.com",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        },
+        {
+            "input": "javascript:alert(1)",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        },
+        {
+            "input": "https://",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        },
+        {
+            "input": "example.com",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        },
+        {
+            "input": "",
+            "url": {
+                "value": null
+            }
+        },
+        {
+            "input": "https://exa mple.com",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        },
+        {
+            "input": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "url": {
+                "error": "invalid_event",
+                "message": "The online link must be an http or https URL of at most 2048 characters."
+            }
+        }
+    ],
+    "reminders": [
+        {
+            "input": [
+                "PT1H",
+                "P1D"
+            ],
+            "offsets": {
+                "value": [
+                    "PT1H",
+                    "P1D"
+                ]
+            }
+        },
+        {
+            "input": [
+                "PT1H",
+                "PT1H"
+            ],
+            "offsets": {
+                "value": [
+                    "PT1H"
+                ]
+            }
+        },
+        {
+            "input": [
+                "PT4M"
+            ],
+            "offsets": {
+                "error": "invalid_event",
+                "message": "Reminders are at most 5 ISO-8601 durations between PT5M and P31D."
+            }
+        },
+        {
+            "input": [
+                "PT5M"
+            ],
+            "offsets": {
+                "value": [
+                    "PT5M"
+                ]
+            }
+        },
+        {
+            "input": [
+                "P31D"
+            ],
+            "offsets": {
+                "value": [
+                    "P31D"
+                ]
+            }
+        },
+        {
+            "input": [
+                "P32D"
+            ],
+            "offsets": {
+                "error": "invalid_event",
+                "message": "Reminders are at most 5 ISO-8601 durations between PT5M and P31D."
+            }
+        },
+        {
+            "input": [
+                "1 hour"
+            ],
+            "offsets": {
+                "error": "invalid_event",
+                "message": "Reminders are at most 5 ISO-8601 durations between PT5M and P31D."
+            }
+        },
+        {
+            "input": [
+                "PT1H",
+                "PT2H",
+                "PT3H",
+                "PT4H",
+                "PT5H",
+                "PT6H"
+            ],
+            "offsets": {
+                "error": "invalid_event",
+                "message": "Reminders are at most 5 ISO-8601 durations between PT5M and P31D."
+            }
+        },
+        {
+            "input": [],
+            "offsets": {
+                "value": []
+            }
+        }
+    ]
+}
