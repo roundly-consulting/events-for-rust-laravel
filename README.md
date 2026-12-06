@@ -21,19 +21,32 @@
 # Events for Rust Laravel
 
 Real-world events for Laravel Rust: venues, schedules in any time zone, ticket types and prices,
-RSVPs with capacity and a waitlist that can't oversell, invitations, check-in with signed QR codes,
+RSVPs with capacity and a waitlist that can't oversell, invitations, check-in by QR code,
 calendar feeds, JSON-LD and an optional JSON API. The Rust twin of
 [events-for-laravel](https://github.com/roundly-consulting/events-for-laravel), on the same tables
 and wire formats.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2. The database driver is your app's own `laravel-rust`
-feature.
+Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
 cargo add events-for-rust-laravel
+cargo add lifecycle-for-rust-laravel
+cargo add tags-for-rust-laravel
+cargo add media-library-for-rust-laravel
+cargo add translatable-for-rust-laravel
+cargo add sluggable-for-rust-laravel
+cargo add query-builder-for-rust-laravel
+cargo add money-for-rust-laravel
+cargo add geolocation-for-rust-laravel
+cargo add qr-for-rust-laravel
 ```
+
+Your app adds those crates' providers too. The crate's `sqlite`, `postgres` and
+`mysql` features are for its standalone builds, tests and docs.rs only: your app's own
+`laravel-rust` driver feature (`database-postgres`, `database-mysql` or `database-sqlite`)
+completes the build.
 
 ## Usage
 
@@ -53,9 +66,9 @@ providers.add(MediaLibraryServiceProvider::default().model::<Event>());
 Then create, publish and fill an event:
 
 ```rust
+use events_for_rust_laravel::ModelRef;
 use events_for_rust_laravel::data::CreateEventData;
 use events_for_rust_laravel::time::ScheduleInput;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 let organizer = ModelRef::of(&ada);
 let mut data = CreateEventData::new(

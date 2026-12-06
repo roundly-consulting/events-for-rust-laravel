@@ -25,3 +25,9 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   resources, and `EventsFake` for tests.
 - `Event::poster()`, `Event::poster_url()`, `Event::category()` and
   `EventInvitation::expires_at()`, the PHP model reads.
+- The crate re-exports `ModelRef`, `RefKey`, `DefaultReference`, `RenderReference`,
+  `async_trait` and `Helpers`, so hosts don't add the toolkit for them.
+- The API outside a running application answers `NoApplication` instead of panicking.
+- Query strings read through query-builder's shared `parse_str` parser (`a.b` and `a b` keys
+  read as `a_b`, an unclosed `[` makes no array), and integer keys must be canonical (`"5"`, never
+  `"05"`, `"+5"` or `" 5"`).
