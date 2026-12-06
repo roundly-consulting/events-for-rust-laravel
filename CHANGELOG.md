@@ -28,6 +28,8 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
 - The crate re-exports `ModelRef`, `RefKey`, `DefaultReference`, `RenderReference`,
   `async_trait` and `Helpers`, so hosts don't add the toolkit for them.
 - The API outside a running application answers `NoApplication` instead of panicking.
+- `testing::assert_going_to`, `assert_waitlisted_for` and `assert_checked_in_to`, the PHP twin's
+  `EventExpectations`: they read the stored RSVP, with or without the fake.
 - Query strings read through query-builder's shared `parse_str` parser (`a.b` and `a b` keys
   read as `a_b`, an unclosed `[` makes no array), and integer keys must be canonical (`"5"`, never
   `"05"`, `"+5"` or `" 5"`).

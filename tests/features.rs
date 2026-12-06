@@ -21,6 +21,8 @@ mod commands;
 mod config;
 #[path = "features/editing.rs"]
 mod editing;
+#[path = "features/expectations.rs"]
+mod expectations;
 #[path = "features/fake.rs"]
 mod fake;
 #[path = "features/hardening.rs"]

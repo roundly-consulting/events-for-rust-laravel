@@ -40,6 +40,7 @@ pub mod policy;
 mod posters;
 mod provider;
 mod seats;
+pub mod testing;
 mod text;
 pub mod time;
 mod transitions;
