@@ -3,12 +3,12 @@
 mod common;
 
 use common::User;
+use events_for_rust_laravel::ModelRef;
 use events_for_rust_laravel::data::CreateEventData;
 use events_for_rust_laravel::enums::{EventPhase, RsvpStatus};
 use events_for_rust_laravel::events;
 use events_for_rust_laravel::time::ScheduleInput;
 use laravel::testing::prelude::*;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 #[laravel::test(app = common::create)]
 async fn the_readme_example_runs(app: Application) -> laravel::Result<()> {

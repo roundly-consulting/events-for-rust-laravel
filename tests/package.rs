@@ -25,3 +25,16 @@ fn every_language_has_the_same_lines() {
 fn the_manager_reaches_every_action() {
     testing_for_rust_laravel::api::assert_manager_reaches_every_action(DIR, 45);
 }
+
+// Outside a running application the API answers an error instead of panicking.
+#[tokio::test]
+async fn the_api_outside_an_app_is_an_error() {
+    let events = events_for_rust_laravel::events();
+    assert!(events.find("0190a0a0-0000-7000-8000-000000000000").await.is_err());
+    assert!(
+        events
+            .create(&events_for_rust_laravel::data::CreateEventData::default())
+            .await
+            .is_err()
+    );
+}

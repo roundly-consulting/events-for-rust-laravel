@@ -178,7 +178,7 @@ impl DeliversEventNotices for MailNotices {
 
 async fn channel() -> Arc<dyn DeliversEventNotices> {
     if laravel::context::Context::current().is_some()
-        && let Ok(channel) = laravel::resolve::<dyn DeliversEventNotices>().await
+        && let Ok(channel) = package_toolkit_for_rust_laravel::app::resolve::<dyn DeliversEventNotices>().await
     {
         return Arc::from(channel);
     }

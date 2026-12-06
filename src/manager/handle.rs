@@ -102,6 +102,7 @@ impl EventHandle {
     ///
     /// `forbidden`.
     pub async fn authorize(&self, ability: &str) -> Result<(), EventsError> {
+        crate::fake::running()?;
         policy::authorize(self.actor.as_ref(), ability, Some(&self.current().await?)).await
     }
 
@@ -134,6 +135,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `invalid_event`, `invalid_schedule`, `capacity_below_taken`.
     pub async fn update(&mut self, data: &UpdateEventData) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("update").await?;
         let record = self
             .record(EventOperation::Update)
@@ -153,6 +155,7 @@ impl EventHandle {
     ///
     /// `forbidden`, a media failure.
     pub async fn poster(&mut self, file: Option<FileSource>, draft: Option<&str>) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("update").await?;
         let record = self
             .record(EventOperation::SetPoster)
@@ -172,6 +175,7 @@ impl EventHandle {
     ///
     /// `forbidden`, a tags failure.
     pub async fn categorize(&mut self, category: Option<TagInput>) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("update").await?;
         let record = self.record(EventOperation::Categorize).tags(names(category.as_slice()));
         perform(
@@ -240,6 +244,7 @@ impl EventHandle {
         guests: Option<i64>,
         ignore_window: bool,
     ) -> Result<CheckInResult, EventsError> {
+        crate::fake::running()?;
         self.authorize("check_in").await?;
         perform(
             self.record(EventOperation::CheckIn),
@@ -255,6 +260,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `invalid_organizer`.
     pub async fn transfer_to(&mut self, organizer: &ModelRef, keep_as_host: bool) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("transfer").await?;
         self.event = perform(
             self.record(EventOperation::TransferOrganizer).subject(organizer),
@@ -271,6 +277,7 @@ impl EventHandle {
     ///
     /// `forbidden`.
     pub async fn counts(&self) -> Result<EventCounts, EventsError> {
+        crate::fake::running()?;
         self.authorize("view_counts").await?;
         let event = Event::query()
             .find(self.event.id)
@@ -308,6 +315,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `transition_denied`.
     pub async fn publish(&mut self) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("publish").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let run = PublishEvent.execute(&event, actor.as_ref(), self.system, None, self.silent);
@@ -320,6 +328,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `transition_denied`.
     pub async fn unpublish(&mut self) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("unpublish").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let run = UnpublishEvent.execute(&event, actor.as_ref(), self.system, None, self.silent);
@@ -332,6 +341,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `transition_denied`.
     pub async fn postpone(&mut self, reason: Option<&str>) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("postpone").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let run = PostponeEvent.execute(&event, actor.as_ref(), self.system, reason, self.silent);
@@ -350,6 +360,7 @@ impl EventHandle {
         ends_at: Option<&WallTime>,
         reason: Option<&str>,
     ) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("reschedule").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         self.event = perform(
@@ -375,6 +386,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `transition_denied`.
     pub async fn cancel(&mut self, reason: Option<&str>) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("cancel").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let run = CancelEvent.execute(&event, actor.as_ref(), self.system, reason, self.silent);
@@ -387,6 +399,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `transition_denied`.
     pub async fn complete(&mut self) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("complete").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let run = CompleteEvent.execute(&event, actor.as_ref(), self.system, None, self.silent);
@@ -399,6 +412,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `invalid_event`.
     pub async fn move_online(&mut self, url: &str, keep_venue: bool) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("move_online").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         self.event = perform(
@@ -421,6 +435,7 @@ impl EventHandle {
         reason: Option<&str>,
         payload: Payload,
     ) -> Result<TransitionResult, EventsError> {
+        crate::fake::running()?;
         self.authorize("transition").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         let result = perform(
@@ -457,6 +472,7 @@ impl EventHandle {
     ///
     /// A lifecycle failure.
     pub async fn can(&self, transition: &str) -> Result<bool, EventsError> {
+        crate::fake::running()?;
         if self.actor.is_some()
             && !policy::allows("transition", self.actor.as_ref(), Some(&self.current().await?)).await?
         {
@@ -472,6 +488,7 @@ impl EventHandle {
     ///
     /// A lifecycle failure.
     pub async fn allowed_transitions(&self) -> Result<Vec<String>, EventsError> {
+        crate::fake::running()?;
         if self.actor.is_some()
             && !policy::allows("transition", self.actor.as_ref(), Some(&self.current().await?)).await?
         {
@@ -503,6 +520,7 @@ impl EventHandle {
     ///
     /// `forbidden`.
     pub async fn delete(&mut self, force: bool) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("delete").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         perform(
@@ -523,6 +541,7 @@ impl EventHandle {
     ///
     /// `forbidden`.
     pub async fn restore(&mut self) -> Result<&mut Self, EventsError> {
+        crate::fake::running()?;
         self.authorize("restore").await?;
         let (event, actor) = (self.event.clone(), self.actor.clone());
         self.event = perform(
@@ -540,6 +559,7 @@ impl EventHandle {
     ///
     /// `forbidden`, `event_not_found` when `viewer` may not see it.
     pub async fn ics(&self, viewer: Option<&ModelRef>) -> Result<crate::ics::IcsCalendar, EventsError> {
+        crate::fake::running()?;
         self.authorize("view").await?;
         if viewer.is_some() && !policy::can_view(&self.event, viewer).await? {
             return Err(EventsError::not_found_event());
@@ -561,6 +581,7 @@ impl EventHandle {
     ///
     /// A database failure.
     pub async fn json_ld(&self) -> Result<Option<serde_json::Value>, EventsError> {
+        crate::fake::running()?;
         crate::json_ld::for_event(&self.event).await
     }
 }
@@ -595,6 +616,7 @@ impl EventLabels<'_> {
     ///
     /// `forbidden`, a tags failure.
     pub async fn attach(&self, labels: &[TagInput]) -> Result<TagChanges, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = AttachLabels.execute(&handle.event, labels, handle.actor.as_ref(), handle.silent);
         self.write(EventOperation::AttachLabels, labels, run).await
@@ -606,6 +628,7 @@ impl EventLabels<'_> {
     ///
     /// `forbidden`, a tags failure.
     pub async fn detach(&self, labels: &[TagInput]) -> Result<TagChanges, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = DetachLabels.execute(&handle.event, labels, handle.actor.as_ref(), handle.silent);
         self.write(EventOperation::DetachLabels, labels, run).await
@@ -617,6 +640,7 @@ impl EventLabels<'_> {
     ///
     /// `forbidden`, a tags failure.
     pub async fn sync(&self, labels: &[TagInput]) -> Result<TagChanges, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = SyncLabels.execute(&handle.event, labels, handle.actor.as_ref(), handle.silent);
         self.write(EventOperation::SyncLabels, labels, run).await
@@ -628,6 +652,7 @@ impl EventLabels<'_> {
     ///
     /// A tags failure.
     pub async fn all(&self) -> Result<Vec<Tag>, EventsError> {
+        crate::fake::running()?;
         crate::actions::tags::of_type(&self.handle.event, crate::actions::events::LABEL).await
     }
 }
@@ -645,6 +670,7 @@ impl EventTiers<'_> {
     ///
     /// `forbidden`, `invalid_tier`, `tier_key_taken`.
     pub async fn create(&self, data: &TierData) -> Result<AdmissionTier, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_tiers").await?;
         perform(
@@ -661,6 +687,7 @@ impl EventTiers<'_> {
     ///
     /// `forbidden`, `tier_not_found`, `invalid_tier`, `tier_key_taken`.
     pub async fn update(&self, tier: impl Into<TierRef>, data: &UpdateTierData) -> Result<AdmissionTier, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_tiers").await?;
         perform(
@@ -677,6 +704,7 @@ impl EventTiers<'_> {
     ///
     /// `forbidden`, `tier_not_found`, `tier_in_use`.
     pub async fn remove(&self, tier: impl Into<TierRef>) -> Result<(), EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_tiers").await?;
         let tier = tier.into();
@@ -698,6 +726,7 @@ impl EventTiers<'_> {
     ///
     /// `forbidden`, `tier_not_found`.
     pub async fn restore(&self, tier: impl Into<TierRef>) -> Result<AdmissionTier, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_tiers").await?;
         perform(
@@ -714,6 +743,7 @@ impl EventTiers<'_> {
     ///
     /// `forbidden`, `tier_not_found`, `invalid_tier`.
     pub async fn reorder(&self, order: &[TierRef]) -> Result<(), EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_tiers").await?;
         perform(
@@ -730,6 +760,7 @@ impl EventTiers<'_> {
     ///
     /// A database failure.
     pub async fn all(&self) -> Result<Vec<AdmissionTier>, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let hidden = handle.actor.is_none()
             || policy::allows("manage_tiers", handle.actor.as_ref(), Some(&handle.event)).await?;
@@ -752,6 +783,7 @@ impl EventTiers<'_> {
     ///
     /// A database failure.
     pub async fn available(&self) -> Result<Vec<AdmissionTier>, EventsError> {
+        crate::fake::running()?;
         let event = &self.handle.event;
         let event_has_seats = event.waitlist || !event.is_full();
         Ok(self
@@ -790,6 +822,7 @@ impl PendingRsvp<'_> {
     ///
     /// See [`RespondToEvent`].
     pub async fn going(&self, tier: Option<TierRef>, guests: i64, note: Option<&str>) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let mut request = RsvpRequest::new(self.attendee.clone(), RsvpResponse::Going);
         request.tier = tier;
         request.guests = guests;
@@ -803,6 +836,7 @@ impl PendingRsvp<'_> {
     ///
     /// See [`RespondToEvent`].
     pub async fn interested(&self) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         self.respond(RsvpRequest::new(self.attendee.clone(), RsvpResponse::Interested))
             .await
     }
@@ -813,6 +847,7 @@ impl PendingRsvp<'_> {
     ///
     /// See [`RespondToEvent`].
     pub async fn not_going(&self) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         self.respond(RsvpRequest::new(self.attendee.clone(), RsvpResponse::NotGoing))
             .await
     }
@@ -884,6 +919,7 @@ impl EventAttendees<'_> {
         guests: i64,
         over_capacity: bool,
     ) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = AddAttendee.execute(
             &handle.event,
@@ -908,6 +944,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, `rsvp_not_found`.
     pub async fn remove(&self, who: &Who) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = RemoveAttendee.execute(&handle.event, who, handle.actor.as_ref());
         self.rsvp_op("manage_attendees", EventOperation::RemoveAttendee, who, run)
@@ -920,6 +957,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, see [`ChangeTier`].
     pub async fn change_tier(&self, who: &Who, tier: impl Into<TierRef>) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let tier = tier.into();
         let run = ChangeTier.execute(&handle.event, who, &tier, handle.actor.as_ref());
@@ -933,6 +971,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, see [`ChangeGuests`].
     pub async fn change_guests(&self, who: &Who, guests: i64) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = ChangeGuests.execute(&handle.event, who, guests, handle.actor.as_ref());
         self.rsvp_op("manage_attendees", EventOperation::ChangeGuests, who, run)
@@ -945,6 +984,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, see [`ConfirmRsvp`].
     pub async fn confirm(&self, who: &Who, reference: Option<&str>) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = ConfirmRsvp.execute(&handle.event, who, reference, handle.actor.as_ref());
         self.rsvp_op("manage_attendees", EventOperation::ConfirmRsvp, who, run)
@@ -957,6 +997,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, see [`ReleaseHold`].
     pub async fn release(&self, who: &Who) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         let run = ReleaseHold.execute(&handle.event, who, handle.actor.as_ref());
         self.rsvp_op("manage_attendees", EventOperation::ReleaseHold, who, run)
@@ -969,6 +1010,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, see [`CheckInAttendee`].
     pub async fn check_in(&self, who: &Who, guests: Option<i64>) -> Result<CheckInResult, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("check_in").await?;
         perform(
@@ -985,6 +1027,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`, `rsvp_not_found`.
     pub async fn undo_check_in(&self, who: &Who) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("check_in").await?;
         perform(
@@ -1002,6 +1045,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`.
     pub async fn checked_in(&self) -> Result<Vec<Rsvp>, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("check_in").await?;
         Ok(Rsvp::query()
@@ -1019,6 +1063,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`.
     pub async fn find(&self, attendee: &ModelRef) -> Result<Option<Rsvp>, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         if handle.actor.as_ref() != Some(attendee) {
             handle.authorize("manage_attendees").await?;
@@ -1041,6 +1086,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`.
     pub async fn going(&self) -> Result<Vec<Rsvp>, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("view_attendees").await?;
         self.with_status(RsvpStatus::Going).await
     }
@@ -1051,6 +1097,7 @@ impl EventAttendees<'_> {
     ///
     /// `forbidden`.
     pub async fn interested(&self) -> Result<Vec<Rsvp>, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("view_interested").await?;
         self.with_status(RsvpStatus::Interested).await
     }
@@ -1069,6 +1116,7 @@ impl EventWaitlist<'_> {
     ///
     /// `forbidden`.
     pub async fn all(&self) -> Result<Vec<Rsvp>, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("view_waitlist").await?;
         Ok(Rsvp::query()
             .filter(Rsvp::event_id.eq(self.handle.event.id))
@@ -1085,6 +1133,7 @@ impl EventWaitlist<'_> {
     ///
     /// `forbidden`.
     pub async fn promote(&self, limit: Option<usize>) -> Result<Vec<Rsvp>, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_attendees").await?;
         perform(
@@ -1101,6 +1150,7 @@ impl EventWaitlist<'_> {
     ///
     /// `forbidden`.
     pub async fn position(&self, attendee: &ModelRef) -> Result<Option<i64>, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         if handle.actor.as_ref() != Some(attendee) {
             handle.authorize("view_waitlist").await?;
@@ -1125,6 +1175,7 @@ impl EventHosts<'_> {
     ///
     /// `forbidden`, `invalid_organizer`.
     pub async fn add(&self, host: &ModelRef) -> Result<bool, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_hosts").await?;
         perform(
@@ -1141,6 +1192,7 @@ impl EventHosts<'_> {
     ///
     /// `forbidden`.
     pub async fn remove(&self, host: &ModelRef) -> Result<bool, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("manage_hosts").await?;
         perform(
@@ -1157,6 +1209,7 @@ impl EventHosts<'_> {
     ///
     /// `forbidden`.
     pub async fn all(&self) -> Result<Vec<EventHost>, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("view").await?;
         Ok(EventHost::query()
             .filter(EventHost::event_id.eq(self.handle.event.id))
@@ -1171,6 +1224,7 @@ impl EventHosts<'_> {
     ///
     /// `forbidden`.
     pub async fn has(&self, host: &ModelRef) -> Result<bool, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("view").await?;
         let Ok(id) = crate::hosts::int_key(host) else {
             return Ok(false);
@@ -1197,6 +1251,7 @@ impl EventInvitations<'_> {
     ///
     /// `forbidden`, `invalid_invitation`.
     pub async fn send(&self, invitee: &ModelRef, message: Option<&str>) -> Result<SentInvitation, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("invite").await?;
         perform(
@@ -1213,6 +1268,7 @@ impl EventInvitations<'_> {
     ///
     /// `forbidden`, `invitation_not_found`.
     pub async fn revoke(&self, invitee: &ModelRef) -> Result<EventInvitation, EventsError> {
+        crate::fake::running()?;
         let handle = self.handle;
         handle.authorize("invite").await?;
         perform(
@@ -1229,6 +1285,7 @@ impl EventInvitations<'_> {
     ///
     /// `forbidden`.
     pub async fn all(&self) -> Result<Vec<EventInvitation>, EventsError> {
+        crate::fake::running()?;
         self.handle.authorize("invite").await?;
         Ok(EventInvitation::query()
             .filter(EventInvitation::event_id.eq(self.handle.event.id))
@@ -1243,6 +1300,7 @@ impl EventInvitations<'_> {
     ///
     /// `forbidden`.
     pub async fn pending(&self) -> Result<Vec<EventInvitation>, EventsError> {
+        crate::fake::running()?;
         Ok(self
             .all()
             .await?

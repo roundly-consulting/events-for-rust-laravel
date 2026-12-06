@@ -410,7 +410,7 @@ pub(crate) fn assert_party(event: &Event, tier: Option<&AdmissionTier>, guests: 
 /// The check-in codes binding (the host's, or random ones).
 pub(crate) async fn codes() -> Arc<dyn CheckInCodes> {
     if laravel::context::Context::current().is_some()
-        && let Ok(codes) = laravel::resolve::<dyn CheckInCodes>().await
+        && let Ok(codes) = package_toolkit_for_rust_laravel::app::resolve::<dyn CheckInCodes>().await
     {
         return Arc::from(codes);
     }

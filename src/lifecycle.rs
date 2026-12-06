@@ -355,7 +355,9 @@ struct Notes {
 
 async fn with_notes<T>(work: impl FnOnce(&mut Notes) -> T) -> Option<T> {
     laravel::context::Context::current()?;
-    let notes = laravel::resolve::<TransitionNotes>().await.ok()?;
+    let notes = package_toolkit_for_rust_laravel::app::resolve::<TransitionNotes>()
+        .await
+        .ok()?;
     let mut guard = notes.notes.lock().unwrap_or_else(PoisonError::into_inner);
     Some(work(&mut guard))
 }

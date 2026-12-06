@@ -711,10 +711,18 @@ impl EventsFake {
     }
 }
 
+/// `Ok` inside a running application; outside one, the API answers
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) instead of panicking.
+pub(crate) fn running() -> Result<(), EventsError> {
+    Ok(package_toolkit_for_rust_laravel::app::ensure_running("events()")?)
+}
+
 /// The installed fake, if any.
 async fn installed() -> Option<Arc<EventsFake>> {
     laravel::context::Context::current()?;
-    let fake = laravel::resolve::<EventsFake>().await.ok()?;
+    let fake = package_toolkit_for_rust_laravel::app::resolve::<EventsFake>()
+        .await
+        .ok()?;
     Some(Arc::from(fake))
 }
 
@@ -728,6 +736,7 @@ pub(crate) async fn perform<T, F>(
 where
     F: Future<Output = Result<T, EventsError>>,
 {
+    running()?;
     let result = operation.await?;
     if let Some(fake) = installed().await {
         let record = describe(&result, record);

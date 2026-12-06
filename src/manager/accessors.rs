@@ -42,6 +42,7 @@ impl Venues {
     ///
     /// `forbidden` (also for a data actor other than `by`'s), `invalid_venue`.
     pub async fn create(&self, data: &VenueData) -> Result<Venue, EventsError> {
+        crate::fake::running()?;
         let mut data = data.clone();
         if let Some(actor) = &self.actor {
             if data.actor.as_ref().is_some_and(|given| given != actor) {
@@ -63,6 +64,7 @@ impl Venues {
     ///
     /// `forbidden`, `invalid_venue`.
     pub async fn update(&self, venue: &Venue, data: &UpdateVenueData) -> Result<Venue, EventsError> {
+        crate::fake::running()?;
         perform(
             self.record(EventOperation::UpdateVenue).venue(venue.id),
             |_: &Venue, record| record,
@@ -77,6 +79,7 @@ impl Venues {
     ///
     /// `forbidden`, `venue_in_use`.
     pub async fn delete(&self, venue: &Venue) -> Result<(), EventsError> {
+        crate::fake::running()?;
         perform(
             self.record(EventOperation::DeleteVenue).venue(venue.id),
             |(): &(), record| record,
@@ -91,6 +94,7 @@ impl Venues {
     ///
     /// `forbidden`.
     pub async fn restore(&self, venue: &Venue) -> Result<Venue, EventsError> {
+        crate::fake::running()?;
         perform(
             self.record(EventOperation::RestoreVenue).venue(venue.id),
             |_: &Venue, record| record,
@@ -105,6 +109,7 @@ impl Venues {
     ///
     /// `forbidden`, a geolocation failure.
     pub async fn geocode(&self, venue: &Venue, force: bool) -> Result<Venue, EventsError> {
+        crate::fake::running()?;
         perform(
             self.record(EventOperation::GeocodeVenue).venue(venue.id),
             |_: &Venue, record| record,
@@ -119,6 +124,7 @@ impl Venues {
     ///
     /// A database failure.
     pub async fn find(&self, id: i64) -> Result<Option<Venue>, EventsError> {
+        crate::fake::running()?;
         Ok(Venue::query()
             .filter(Venue::id.eq(id))
             .filter(Venue::live())
@@ -132,6 +138,7 @@ impl Venues {
     ///
     /// A database failure.
     pub async fn owned_by(&self, owner: &ModelRef) -> Result<Vec<Venue>, EventsError> {
+        crate::fake::running()?;
         let id = crate::hosts::int_key(owner)?;
         Ok(Venue::query()
             .filter(Venue::live())
@@ -148,6 +155,7 @@ impl Venues {
     ///
     /// `invalid_venue` for a bad point, a database failure.
     pub async fn near(&self, latitude: f64, longitude: f64, km: f64) -> Result<Vec<Venue>, EventsError> {
+        crate::fake::running()?;
         crate::visibility::venues_near(latitude, longitude, km).await
     }
 }
@@ -190,6 +198,7 @@ impl Rsvps {
     ///
     /// See [`ConfirmPayment`].
     pub async fn confirm_payment(&self, reference: &str) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::ConfirmPayment).reference(Some(reference)),
             |rsvp: &Rsvp, record| {
@@ -209,6 +218,7 @@ impl Rsvps {
     ///
     /// `forbidden`, see [`ConfirmRsvp`].
     pub async fn confirm(&self, rsvp: &Rsvp, reference: Option<&str>) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let event = Self::event_of(rsvp).await?;
         policy::authorize(self.actor.as_ref(), "manage_attendees", Some(&event)).await?;
         perform(
@@ -225,6 +235,7 @@ impl Rsvps {
     ///
     /// `forbidden`, see [`ReleaseHold`].
     pub async fn release(&self, rsvp: &Rsvp) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let event = Self::event_of(rsvp).await?;
         policy::authorize(self.actor.as_ref(), "manage_attendees", Some(&event)).await?;
         perform(
@@ -241,6 +252,7 @@ impl Rsvps {
     ///
     /// `forbidden`, see [`RotateCheckInCode`].
     pub async fn rotate_code(&self, rsvp: &Rsvp) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         let event = Self::event_of(rsvp).await?;
         policy::authorize(self.actor.as_ref(), "manage_attendees", Some(&event)).await?;
         perform(
@@ -257,6 +269,7 @@ impl Rsvps {
     ///
     /// A QR failure.
     pub async fn qr(&self, rsvp: &Rsvp, options: Option<&QrOptions>) -> Result<Option<Svg>, EventsError> {
+        crate::fake::running()?;
         crate::urls::check_in_qr(rsvp, options).await
     }
 
@@ -266,6 +279,7 @@ impl Rsvps {
     ///
     /// A database failure.
     pub async fn find_by_code(&self, code: &str) -> Result<Option<Rsvp>, EventsError> {
+        crate::fake::running()?;
         let codes = crate::seats::codes().await;
         let Some(code) = codes.extract(code) else {
             return Ok(None);
@@ -283,6 +297,7 @@ impl Rsvps {
     ///
     /// `forbidden`, see [`RequestAdmissionPayment`].
     pub async fn request_payment(&self, rsvp: &Rsvp) -> Result<Option<PaymentRequest>, EventsError> {
+        crate::fake::running()?;
         if let Some(actor) = &self.actor
             && *actor != rsvp.attendee()
         {
@@ -327,6 +342,7 @@ impl Invitations {
         response: RsvpResponse,
         by: Option<&ModelRef>,
     ) -> Result<Rsvp, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::RespondToInvitation)
                 .actor(by)
@@ -348,6 +364,7 @@ impl Invitations {
     ///
     /// See [`RespondToInvitation`].
     pub async fn decline(&self, token: &str, by: Option<&ModelRef>) -> Result<EventInvitation, EventsError> {
+        crate::fake::running()?;
         let (invitation, event) = crate::actions::invitations::by_token(token).await?;
         perform(
             RecordedEventOperation::of(EventOperation::RespondToInvitation)
@@ -371,6 +388,7 @@ impl Invitations {
     ///
     /// A database failure.
     pub async fn find(&self, token: &str) -> Result<Option<EventInvitation>, EventsError> {
+        crate::fake::running()?;
         match crate::actions::invitations::by_token(token).await {
             Ok((invitation, _)) => Ok(Some(invitation)),
             Err(EventsError::Framework(error)) => Err(EventsError::Framework(error)),

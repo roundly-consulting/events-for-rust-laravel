@@ -50,7 +50,7 @@ impl EventsGate for PolicyGate {}
 
 async fn gate() -> Arc<dyn EventsGate> {
     if laravel::context::Context::current().is_some()
-        && let Ok(gate) = laravel::resolve::<dyn EventsGate>().await
+        && let Ok(gate) = package_toolkit_for_rust_laravel::app::resolve::<dyn EventsGate>().await
     {
         return Arc::from(gate);
     }

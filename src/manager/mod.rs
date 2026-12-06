@@ -42,6 +42,7 @@ impl EventsManager {
     ///
     /// `invalid_schedule`, `invalid_event`, `invalid_tier`, `forbidden`, a tags or media failure.
     pub async fn create(&self, data: &CreateEventData) -> Result<Event, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::Create).actor(data.actor.as_ref()),
             |event: &Event, record| record.event(event.id),
@@ -56,6 +57,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn find(&self, uuid: &str) -> Result<Option<Event>, EventsError> {
+        crate::fake::running()?;
         if !crate::input::is_uuid(uuid) {
             return Ok(None);
         }
@@ -76,6 +78,7 @@ impl EventsManager {
     ///
     /// `event_not_found`.
     pub async fn find_or_fail(&self, uuid: &str) -> Result<Event, EventsError> {
+        crate::fake::running()?;
         self.find(uuid).await?.ok_or_else(EventsError::not_found_event)
     }
 
@@ -86,6 +89,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn find_by_slug(&self, slug: &str, viewer: Option<&ModelRef>) -> Result<Option<Event>, EventsError> {
+        crate::fake::running()?;
         let Some(event) = crate::visibility::find_by_slug(slug).await? else {
             return Ok(None);
         };
@@ -106,6 +110,7 @@ impl EventsManager {
     ///
     /// `event_not_found`.
     pub async fn of_uuid(&self, uuid: &str) -> Result<EventHandle, EventsError> {
+        crate::fake::running()?;
         Ok(EventHandle::new(self.find_or_fail(uuid).await?))
     }
 
@@ -116,6 +121,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn browse(&self, viewer: Option<&ModelRef>) -> Result<Vec<Event>, EventsError> {
+        crate::fake::running()?;
         crate::visibility::browse(viewer, &crate::visibility::Filters::default()).await
     }
 
@@ -125,6 +131,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn visible_to(&self, viewer: Option<&ModelRef>) -> Result<Vec<Event>, EventsError> {
+        crate::fake::running()?;
         crate::visibility::visible_to(viewer).await
     }
 
@@ -140,6 +147,7 @@ impl EventsManager {
     ///
     /// A tags failure.
     pub async fn categories(&self) -> Result<TypeTags, EventsError> {
+        crate::fake::running()?;
         type_tags(CATEGORY).await
     }
 
@@ -149,6 +157,7 @@ impl EventsManager {
     ///
     /// A tags failure.
     pub async fn labels(&self) -> Result<TypeTags, EventsError> {
+        crate::fake::running()?;
         type_tags(LABEL).await
     }
 
@@ -177,6 +186,7 @@ impl EventsManager {
         guests: Option<i64>,
         ignore_window: bool,
     ) -> Result<CheckInResult, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::CheckIn).actor(Some(by)),
             |result: &CheckInResult, record| {
@@ -200,6 +210,7 @@ impl EventsManager {
         events: &[Event],
         viewer: Option<&ModelRef>,
     ) -> Result<crate::ics::IcsCalendar, EventsError> {
+        crate::fake::running()?;
         let mut visible = Vec::new();
         for event in events {
             if crate::policy::can_view(event, viewer).await? {
@@ -225,6 +236,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn json_ld(&self, event: &Event) -> Result<Option<serde_json::Value>, EventsError> {
+        crate::fake::running()?;
         crate::json_ld::for_event(event).await
     }
 
@@ -234,6 +246,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn sweep(&self, options: SweepOptions) -> Result<SweepResult, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::Sweep),
             |result: &SweepResult, record| record.changed(*result != SweepResult::default()),
@@ -248,6 +261,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn repair(&self, options: RepairOptions) -> Result<RepairReport, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::Repair),
             |report: &RepairReport, record| record.changed(report.counters_fixed > 0 || report.orphans_released > 0),
@@ -263,6 +277,7 @@ impl EventsManager {
     ///
     /// A database failure.
     pub async fn forget_attendee(&self, attendee: &ModelRef) -> Result<usize, EventsError> {
+        crate::fake::running()?;
         perform(
             RecordedEventOperation::of(EventOperation::ForgetAttendee).subject(attendee),
             |count: &usize, record| record.changed(*count > 0),

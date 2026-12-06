@@ -37,7 +37,7 @@ impl CollectsAdmissionPayment for NoPaymentCollector {
 
 async fn collector() -> Arc<dyn CollectsAdmissionPayment> {
     if laravel::context::Context::current().is_some()
-        && let Ok(collector) = laravel::resolve::<dyn CollectsAdmissionPayment>().await
+        && let Ok(collector) = package_toolkit_for_rust_laravel::app::resolve::<dyn CollectsAdmissionPayment>().await
     {
         return Arc::from(collector);
     }
@@ -46,7 +46,10 @@ async fn collector() -> Arc<dyn CollectsAdmissionPayment> {
 
 /// Whether the host bound its own collector.
 pub(crate) async fn collector_bound() -> bool {
-    laravel::context::Context::current().is_some() && laravel::resolve::<dyn CollectsAdmissionPayment>().await.is_ok()
+    laravel::context::Context::current().is_some()
+        && package_toolkit_for_rust_laravel::app::resolve::<dyn CollectsAdmissionPayment>()
+            .await
+            .is_ok()
 }
 
 /// Asks the collector for a held seat's payment once (the PHP `RequestAdmissionPaymentAction`):

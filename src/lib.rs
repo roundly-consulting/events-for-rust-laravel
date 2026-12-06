@@ -47,6 +47,8 @@ mod urls;
 pub mod visibility;
 
 pub use config::EventsConfig;
+/// `label()`, `color()` and `to_options()` on the package's enums.
+pub use enums_for_rust_laravel::Helpers;
 pub use error::EventsError;
 pub use fake::{EventsFake, RecordedEventOperation};
 pub use hosts::{Attendee, Organizer};
@@ -57,6 +59,10 @@ pub use manager::{
     Invitations, PendingRsvp, Rsvps, Venues, events,
 };
 pub use notices::{DeliversEventNotices, EventNotice, MailNotices};
+/// For hosts implementing the package's contracts (`Organizer`, `Attendee`, `EventsGate`, …).
+pub use package_toolkit_for_rust_laravel::async_trait;
+/// Host references, as the API takes them, and their swappable JSON rendering.
+pub use package_toolkit_for_rust_laravel::reference::{DefaultReference, ModelRef, RefKey, RenderReference};
 pub use payments::{CollectsAdmissionPayment, NoPaymentCollector, RequestAdmissionPaymentJob};
 pub use policy::{EventsGate, PolicyGate};
 pub use provider::EventsServiceProvider;

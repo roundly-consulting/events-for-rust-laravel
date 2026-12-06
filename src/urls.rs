@@ -119,7 +119,7 @@ pub fn raw_url_encode(value: &str) -> String {
 /// The bound links (the host's, or the templates).
 pub(crate) async fn urls() -> Arc<dyn EventUrls> {
     if laravel::context::Context::current().is_some()
-        && let Ok(urls) = laravel::resolve::<dyn EventUrls>().await
+        && let Ok(urls) = package_toolkit_for_rust_laravel::app::resolve::<dyn EventUrls>().await
     {
         return Arc::from(urls);
     }
