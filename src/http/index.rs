@@ -103,10 +103,7 @@ fn organizer(value: &str, hosts: &Hosts) -> Result<ModelRef, EventsError> {
         .split_once(':')
         .filter(|(alias, key)| !alias.is_empty() && !key.is_empty())
         .ok_or_else(EventsError::unknown_alias)?;
-    if key.len() > 18 || !key.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(EventsError::unknown_alias());
-    }
-    let id: i64 = key.parse().map_err(|_| EventsError::unknown_alias())?;
+    let id = package_toolkit_for_rust_laravel::reference::parse_int_key(key).ok_or_else(EventsError::unknown_alias)?;
     hosts.organizer_ref(alias, id)
 }
 
@@ -140,8 +137,8 @@ async fn conditions(
             "organizer" => filters.organizer = Some(organizer(&joined(&value), hosts)?),
             "venue" => {
                 for id in value.texts() {
-                    match id.parse::<i64>() {
-                        Ok(id) if id > 0 => filters.venues.push(id),
+                    match package_toolkit_for_rust_laravel::reference::parse_int_key(&id) {
+                        Some(id) if id > 0 => filters.venues.push(id),
                         _ => return Err(invalid("venue")),
                     }
                 }

@@ -17,6 +17,7 @@ mod index;
 pub(crate) mod input;
 mod resources;
 
+use package_toolkit_for_rust_laravel::reference::parse_int_key;
 use std::sync::Arc;
 
 use laravel::auth::{Authenticatable, Authenticate, RequestGuard};
@@ -60,7 +61,10 @@ pub(crate) struct Mounted;
 
 /// Whether the API is mounted in the running application.
 pub(crate) async fn is_mounted() -> bool {
-    laravel::context::Context::current().is_some() && laravel::resolve::<Mounted>().await.is_ok()
+    laravel::context::Context::current().is_some()
+        && package_toolkit_for_rust_laravel::app::resolve::<Mounted>()
+            .await
+            .is_ok()
 }
 
 /// Every route: the reads and the writes, without authentication middleware (each write still
@@ -183,7 +187,7 @@ where
     G::User: ApiUser,
 {
     async fn find(&self, request: &Request) -> laravel::Result<Option<ModelRef>> {
-        let guard = laravel::resolve::<G>().await?;
+        let guard = package_toolkit_for_rust_laravel::app::resolve::<G>().await?;
         Ok(guard.user(request).await?.map(|user| ModelRef::of(&user)))
     }
 }
@@ -318,80 +322,14 @@ fn respond(outcome: Outcome) -> laravel::Result<Response> {
     }
 }
 
-/// The query string as PHP reads it: `a[b]=c` and `a[]=c` nest.
-///
-/// Bounded as PHP bounds `$_GET`: at most [`MAX_QUERY_VARS`] parameters, and a key nested deeper
-/// than [`MAX_QUERY_NESTING`] drops its whole parameter (`max_input_nesting_level`), so neither
-/// the parse nor [`listify`] can recurse past that depth however long the key is.
+/// The query string as PHP's `parse_str` reads it (`a[b]=c` and `a[]=c` nest, a `{0: …, 1: …}`
+/// array is a list), through query-builder's shared, depth-capped parser.
 fn query_values(request: &Request) -> Map<String, Value> {
     query_values_of(request.uri().query().unwrap_or_default())
 }
 
 fn query_values_of(raw: &str) -> Map<String, Value> {
-    let mut values = Map::new();
-    for (key, value) in form_urlencoded::parse(raw.as_bytes()).take(MAX_QUERY_VARS) {
-        let value = Value::String(value.into_owned());
-        let (name, rest) = match key.find('[') {
-            Some(at) => (key[..at].to_owned(), key[at..].to_owned()),
-            None => (key.into_owned(), String::new()),
-        };
-        if name.is_empty() {
-            continue;
-        }
-        // One past the limit is enough to know the key is too deep: the rest isn't collected.
-        let parts: Vec<String> = rest
-            .split('[')
-            .skip(1)
-            .take(MAX_QUERY_NESTING + 1)
-            .map(|part| part.trim_end_matches(']').to_owned())
-            .collect();
-        if parts.len() > MAX_QUERY_NESTING {
-            values.remove(&name);
-            continue;
-        }
-        insert(&mut values, &name, &parts, value);
-    }
-    values
-}
-
-fn insert(map: &mut Map<String, Value>, name: &str, parts: &[String], value: Value) {
-    let Some((next, rest)) = parts.split_first() else {
-        map.insert(name.to_owned(), value);
-        return;
-    };
-    let entry = map.entry(name.to_owned()).or_insert_with(|| Value::Object(Map::new()));
-    if !entry.is_object() {
-        *entry = Value::Object(Map::new());
-    }
-    if let Value::Object(child) = entry {
-        let key = if next.is_empty() {
-            child.len().to_string()
-        } else {
-            next.clone()
-        };
-        insert(child, &key, rest, value);
-    }
-}
-
-/// How many query parameters a request may send (PHP's `max_input_vars`).
-const MAX_QUERY_VARS: usize = 1000;
-
-/// How deep a query key may nest (PHP's `max_input_nesting_level`).
-const MAX_QUERY_NESTING: usize = 64;
-
-/// A `{"0": a, "1": b}` map from the query string as the list PHP sees.
-fn listify(value: Value) -> Value {
-    match value {
-        Value::Object(map) => {
-            let sequential = !map.is_empty() && map.keys().enumerate().all(|(index, key)| key == &index.to_string());
-            if sequential {
-                Value::Array(map.into_iter().map(|(_, value)| listify(value)).collect())
-            } else {
-                Value::Object(map.into_iter().map(|(key, value)| (key, listify(value))).collect())
-            }
-        }
-        other => other,
-    }
+    query_builder_for_rust_laravel::query_string::parse(raw)
 }
 
 /// One API request: who asks, and the registered host types.
@@ -405,7 +343,7 @@ impl Call {
     async fn new<U: ApiUser>(request: &Request) -> Result<Self, Failure> {
         let mut user = request.user::<U>().await?.map(|user| ModelRef::of(&user));
         if user.is_none()
-            && let Ok(finder) = laravel::resolve::<dyn FindsUser>().await
+            && let Ok(finder) = package_toolkit_for_rust_laravel::app::resolve::<dyn FindsUser>().await
         {
             user = finder.find(request).await?;
         }
@@ -476,10 +414,7 @@ enum Kind {
 
 /// The existing host model an alias and key name (the PHP `MorphAliases::resolve`).
 async fn resolve(hosts: &Hosts, kind: Kind, alias: &str, key: &str) -> Result<ModelRef, EventsError> {
-    if key.is_empty() || key.len() > 18 || !key.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(EventsError::unknown_alias());
-    }
-    let id: i64 = key.parse().map_err(|_| EventsError::unknown_alias())?;
+    let id = parse_int_key(key).ok_or_else(EventsError::unknown_alias)?;
     if matches!(kind, Kind::Organizer | Kind::Person)
         && let Ok(reference) = hosts.organizer_ref(alias, id)
     {
@@ -509,10 +444,7 @@ fn split(reference: &str) -> Result<(&str, &str), EventsError> {
 
 /// The validated input: the body over the query string (PHP's `$request->input()`).
 fn validate(request: &Request, rules: impl FnOnce(&mut Input)) -> Result<Validated, Failure> {
-    let mut values = match listify(Value::Object(query_values(request))) {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    };
+    let mut values = query_values(request);
     if !matches!(request.method().as_str(), "GET" | "HEAD") {
         let body: Map<String, Value> = request.parse().unwrap_or_default();
         values.extend(body);
@@ -583,11 +515,9 @@ const MODES: &[&str] = &["offline", "online", "mixed"];
 const GUEST_LISTS: &[&str] = &["hidden", "attendees", "public"];
 const MINE: &[&str] = &["organizing", "attending", "interested"];
 
-/// A segment that must be a positive key of at most 18 digits.
+/// A segment that must be a key, spelled canonically (`5`, never `05` or `+5`).
 fn key_of(segment: &str) -> Option<i64> {
-    (!segment.is_empty() && segment.len() <= 18 && segment.bytes().all(|byte| byte.is_ascii_digit()))
-        .then(|| segment.parse().ok())
-        .flatten()
+    parse_int_key(segment)
 }
 
 // ---- events ----
@@ -2218,20 +2148,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_query_string_reads_as_php_parse_str() {
+        // PHP turns `.` and ` ` in a name into `_`, and an unclosed `[` into `_` too.
+        let parsed = query_values_of("filter.from=1&a%20b=2&c[d=3");
+        assert!(parsed.contains_key("filter_from"), "{parsed:?}");
+        assert!(parsed.contains_key("a_b"), "{parsed:?}");
+        assert!(parsed.contains_key("c_d"), "{parsed:?}");
+    }
+
+    #[test]
+    fn route_keys_are_canonical() {
+        assert_eq!(key_of("5"), Some(5));
+        for spelling in ["05", "+5", " 5", "5a", ""] {
+            assert_eq!(key_of(spelling), None, "{spelling}");
+        }
+    }
+
+    #[test]
     fn a_query_key_nests_to_php_s_limit_and_no_deeper() {
-        let at_limit = format!("a{}=1&b=2", "[x]".repeat(MAX_QUERY_NESTING));
+        let at_limit = format!("a{}=1&b=2", "[x]".repeat(64));
         let parsed = query_values_of(&at_limit);
         assert!(parsed.contains_key("a") && parsed.contains_key("b"));
-        let too_deep = format!("a=0&a{}=1&b=2", "[x]".repeat(MAX_QUERY_NESTING + 1));
+        let too_deep = format!("a=0&a{}=1&b=2", "[x]".repeat(65));
         let parsed = query_values_of(&too_deep);
         assert!(!parsed.contains_key("a") && parsed.contains_key("b"));
-        // A key far past the limit costs no recursion, even on a small stack.
+        // A key far past the limit costs no recursion, even on a small stack. An unclosed `[`
+        // makes no array: the key stays one plain name.
         let hostile = format!("a{}=1", "[".repeat(200_000));
         let parsed = std::thread::Builder::new()
             .stack_size(64 * 1024)
-            .spawn(move || query_values_of(&hostile).len())
+            .spawn(move || {
+                query_values_of(&hostile)
+                    .keys()
+                    .map(|key| key.starts_with("a_"))
+                    .collect::<Vec<_>>()
+            })
             .ok()
             .and_then(|thread| thread.join().ok());
-        assert_eq!(parsed, Some(0));
+        assert_eq!(parsed, Some(vec![true]));
     }
 }

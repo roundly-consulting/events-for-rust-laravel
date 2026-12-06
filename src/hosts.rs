@@ -224,7 +224,7 @@ impl Hosts {
     /// The registered hosts, or none outside an application.
     pub(crate) async fn current() -> Arc<Self> {
         if laravel::context::Context::current().is_some()
-            && let Ok(hosts) = laravel::resolve::<Self>().await
+            && let Ok(hosts) = package_toolkit_for_rust_laravel::app::resolve::<Self>().await
         {
             return Arc::new((*hosts).clone());
         }
@@ -335,13 +335,23 @@ impl Hosts {
 ///
 /// [`EventsError::Usage`] for a string key: the event tables keep host keys as bigints.
 pub(crate) fn int_key(reference: &ModelRef) -> Result<i64, EventsError> {
-    match reference.id {
-        RefKey::Int(id) => Ok(id),
-        RefKey::String(ref id) => id.trim().parse().map_err(|_| {
-            EventsError::usage(format!(
-                "The {} key \"{id}\" isn't an integer: the event tables store host keys as bigints.",
-                reference.kind
-            ))
-        }),
+    reference.int_key().ok_or_else(|| {
+        EventsError::usage(format!(
+            "The {} key \"{}\" isn't an integer: the event tables store host keys as bigints.",
+            reference.kind, reference.id
+        ))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_host_key_is_read_canonically() {
+        assert_eq!(int_key(&ModelRef::new("user", "5")).ok(), Some(5));
+        for spelling in ["05", "+5", " 5", "x"] {
+            assert!(int_key(&ModelRef::new("user", spelling)).is_err(), "{spelling}");
+        }
     }
 }
