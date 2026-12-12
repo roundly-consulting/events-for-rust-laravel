@@ -8,6 +8,7 @@
 //! the first's counters and gets the waitlist or `event_full`. Counters move with atomic
 //! `col = col + n` updates inside that lock.
 
+use crate::keys::EventId;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -24,7 +25,7 @@ use crate::error::EventsError;
 use crate::events::{
     AttendeeConfirmed, AttendeePromoted, AttendeeWaitlisted, RsvpCancelled, RsvpChanged, RsvpHoldExpired,
 };
-use crate::hosts::int_key;
+use crate::hosts::host_key;
 use crate::models::{AdmissionTier, Event, EventInvitation, Rsvp};
 use crate::time;
 
@@ -50,7 +51,7 @@ where
 /// # Errors
 ///
 /// `event_not_found`, or `event_trashed` unless `allow_trashed`.
-pub(crate) async fn lock_event(id: i64, allow_trashed: bool) -> Result<Event, EventsError> {
+pub(crate) async fn lock_event(id: EventId, allow_trashed: bool) -> Result<Event, EventsError> {
     let event = Event::query()
         .filter(Event::id.eq(id))
         .lock_for_update()
@@ -72,7 +73,7 @@ pub(crate) struct SeatBook {
 impl SeatBook {
     /// Locks the event, then its live ticket types in key order (a deleted one sells nothing;
     /// its counters still move by id).
-    pub(crate) async fn open(event: i64, allow_trashed: bool) -> Result<Self, EventsError> {
+    pub(crate) async fn open(event: EventId, allow_trashed: bool) -> Result<Self, EventsError> {
         let event = lock_event(event, allow_trashed).await?;
         let tiers = AdmissionTier::query()
             .filter(AdmissionTier::event_id.eq(event.id))
@@ -250,8 +251,8 @@ pub(crate) fn waitlist_first(tier: Option<i64>) -> EventsError {
 }
 
 /// The RSVP of `attendee` (or with the key `rsvp`), locked.
-pub(crate) async fn rsvp_of(event: i64, attendee: &ModelRef) -> Result<Option<Rsvp>, EventsError> {
-    let Ok(id) = int_key(attendee) else {
+pub(crate) async fn rsvp_of(event: EventId, attendee: &ModelRef) -> Result<Option<Rsvp>, EventsError> {
+    let Ok(id) = host_key(attendee) else {
         return Ok(None);
     };
     Ok(Rsvp::query()
@@ -264,7 +265,7 @@ pub(crate) async fn rsvp_of(event: i64, attendee: &ModelRef) -> Result<Option<Rs
 }
 
 /// The RSVP `who` names on the event, locked (the PHP `RsvpRules::rsvpOf`).
-pub(crate) async fn rsvp_of_who(event: i64, who: &crate::data::Who) -> Result<Option<Rsvp>, EventsError> {
+pub(crate) async fn rsvp_of_who(event: EventId, who: &crate::data::Who) -> Result<Option<Rsvp>, EventsError> {
     match who {
         crate::data::Who::Attendee(attendee) => rsvp_of(event, attendee).await,
         crate::data::Who::Rsvp(id) => rsvp_by_id(event, *id).await,
@@ -272,7 +273,7 @@ pub(crate) async fn rsvp_of_who(event: i64, who: &crate::data::Who) -> Result<Op
 }
 
 /// The RSVP with the key `id` of the event, locked.
-pub(crate) async fn rsvp_by_id(event: i64, id: i64) -> Result<Option<Rsvp>, EventsError> {
+pub(crate) async fn rsvp_by_id(event: EventId, id: i64) -> Result<Option<Rsvp>, EventsError> {
     Ok(Rsvp::query()
         .filter(Rsvp::event_id.eq(event))
         .filter(Rsvp::id.eq(id))
@@ -328,7 +329,7 @@ pub(crate) async fn assert_invited(
     if event.visibility != Visibility::Private || response == RsvpResponse::NotGoing {
         return Ok(None);
     }
-    let invitation = match int_key(attendee) {
+    let invitation = match host_key(attendee) {
         Ok(id) => {
             EventInvitation::query()
                 .filter(EventInvitation::event_id.eq(event.id))
@@ -429,7 +430,7 @@ pub(crate) enum CodeChange {
 #[derive(Debug, Clone)]
 pub(crate) struct RsvpDraft {
     pub id: i64,
-    pub event_id: i64,
+    pub event_id: EventId,
     pub attendee: ModelRef,
     pub status: Option<RsvpStatus>,
     pub guests: i64,
@@ -455,7 +456,7 @@ pub(crate) struct RsvpDraft {
 }
 
 impl RsvpDraft {
-    pub(crate) fn blank(event: i64, attendee: &ModelRef) -> Self {
+    pub(crate) fn blank(event: EventId, attendee: &ModelRef) -> Self {
         Self {
             id: 0,
             event_id: event,
@@ -525,10 +526,10 @@ impl RsvpDraft {
         self.checked_in_at.is_some()
     }
 
-    fn split(reference: Option<&ModelRef>) -> Result<(Option<String>, Option<i64>), EventsError> {
+    fn split(reference: Option<&ModelRef>) -> Result<(Option<String>, Option<crate::keys::HostKey>), EventsError> {
         match reference {
             None => Ok((None, None)),
-            Some(reference) => Ok((Some(reference.kind.clone()), Some(int_key(reference)?))),
+            Some(reference) => Ok((Some(reference.kind.clone()), Some(host_key(reference)?))),
         }
     }
 
@@ -585,7 +586,7 @@ impl RsvpDraft {
             let mut create = Rsvp::create()
                 .event_id(self.event_id)
                 .attendee_type(self.attendee.kind.clone())
-                .attendee_id(int_key(&self.attendee)?)
+                .attendee_id(host_key(&self.attendee)?)
                 .status(status)
                 .guests(self.guests)
                 .tier_id(self.tier_id)
@@ -894,7 +895,7 @@ pub(crate) async fn auto_promote(
 }
 
 /// The stored counters (the PHP `EventCounters::stored`).
-pub(crate) async fn stored_counters(event: i64) -> Result<CounterSnapshot, EventsError> {
+pub(crate) async fn stored_counters(event: EventId) -> Result<CounterSnapshot, EventsError> {
     let fresh = Event::query()
         .filter(Event::id.eq(event))
         .first()
@@ -915,7 +916,7 @@ pub(crate) async fn stored_counters(event: i64) -> Result<CounterSnapshot, Event
 }
 
 /// The counters recounted from the RSVPs (the PHP `EventCounters::recount`).
-pub(crate) async fn recount(event: i64) -> Result<CounterSnapshot, EventsError> {
+pub(crate) async fn recount(event: EventId) -> Result<CounterSnapshot, EventsError> {
     let mut snapshot = CounterSnapshot::default();
     for tier in AdmissionTier::query()
         .filter(AdmissionTier::event_id.eq(event))

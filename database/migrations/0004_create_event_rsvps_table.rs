@@ -9,9 +9,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_rsvps", |table| {
             table.id();
-            table.big_integer("event_id").unsigned();
+            crate::keys::event_column(table);
             table.string("attendee_type");
-            table.big_integer("attendee_id").unsigned();
+            crate::keys::host_column(table, "attendee_id");
             table.big_integer("tier_id").unsigned().nullable();
             table.string("status").length(16);
             table.integer("guests").unsigned().default("0");
@@ -34,11 +34,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.integer("checked_in_guests").unsigned().nullable();
             table.string("check_in_method").length(16).nullable();
             table.string("checked_in_by_type").nullable();
-            table.big_integer("checked_in_by_id").unsigned().nullable();
+            crate::keys::host_column(table, "checked_in_by_id").nullable();
             table.string("added_by_type").nullable();
-            table.big_integer("added_by_id").unsigned().nullable();
+            crate::keys::host_column(table, "added_by_id").nullable();
             table.string("removed_by_type").nullable();
-            table.big_integer("removed_by_id").unsigned().nullable();
+            crate::keys::host_column(table, "removed_by_id").nullable();
             table.json("meta").nullable();
             table.date_time("created_at").nullable();
             table.date_time("updated_at").nullable();

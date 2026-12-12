@@ -77,7 +77,7 @@ pub(crate) async fn person(role: &str, model: Option<&ModelRef>, hosts: &Hosts) 
 pub(crate) struct Viewer {
     pub user: Option<ModelRef>,
     /// The events of a list the user manages (`None`: ask per event).
-    managed: Option<BTreeSet<i64>>,
+    managed: Option<BTreeSet<crate::keys::EventId>>,
     /// The show route's extra fields (`hosts`, `viewer.can`).
     pub show: bool,
 }
@@ -97,7 +97,7 @@ impl Viewer {
         if let Some(user) = &self.user
             && !events.is_empty()
         {
-            let ids: Vec<i64> = events.iter().map(|event| event.id).collect();
+            let ids: Vec<crate::keys::EventId> = events.iter().map(|event| event.id).collect();
             managed = Event::query()
                 .filter(crate::visibility::managed_condition(user).await?)
                 .filter(Event::id.is_in(ids))
@@ -126,7 +126,7 @@ impl Viewer {
         let Some(user) = &self.user else {
             return Ok(None);
         };
-        let Ok(id) = crate::hosts::int_key(user) else {
+        let Ok(id) = crate::hosts::host_key(user) else {
             return Ok(None);
         };
         Ok(Rsvp::query()

@@ -3,6 +3,7 @@
 //! `LifecycleCheck`, `EventStates`, `NoAttendees`, `RescheduledThroughEvents`,
 //! `TransitionNotes`).
 
+use crate::keys::EventId;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
@@ -349,7 +350,7 @@ pub(crate) struct TransitionNotes {
 
 #[derive(Debug, Default)]
 struct Notes {
-    current: HashMap<i64, TransitionNote>,
+    current: HashMap<EventId, TransitionNote>,
     applied: HashMap<i64, TransitionNote>,
 }
 
@@ -362,15 +363,15 @@ async fn with_notes<T>(work: impl FnOnce(&mut Notes) -> T) -> Option<T> {
     Some(work(&mut guard))
 }
 
-pub(crate) async fn put(event: i64, note: TransitionNote) {
+pub(crate) async fn put(event: EventId, note: TransitionNote) {
     with_notes(|notes| notes.current.insert(event, note)).await;
 }
 
-pub(crate) async fn peek(event: i64) -> Option<TransitionNote> {
+pub(crate) async fn peek(event: EventId) -> Option<TransitionNote> {
     with_notes(|notes| notes.current.get(&event).cloned()).await.flatten()
 }
 
-pub(crate) async fn applied(event: i64, history: i64) {
+pub(crate) async fn applied(event: EventId, history: i64) {
     with_notes(|notes| {
         if let Some(note) = notes.current.remove(&event) {
             notes.applied.insert(
@@ -401,11 +402,11 @@ impl Notes {
     }
 }
 
-pub(crate) async fn forget(event: i64) {
+pub(crate) async fn forget(event: EventId) {
     with_notes(|notes| notes.current.remove(&event)).await;
 }
 
-pub(crate) async fn released(event: i64, ids: &[i64]) {
+pub(crate) async fn released(event: EventId, ids: &[i64]) {
     with_notes(|notes| {
         notes
             .current
@@ -417,7 +418,7 @@ pub(crate) async fn released(event: i64, ids: &[i64]) {
     .await;
 }
 
-pub(crate) async fn pull(event: i64, history: Option<i64>) -> TransitionNote {
+pub(crate) async fn pull(event: EventId, history: Option<i64>) -> TransitionNote {
     with_notes(|notes| {
         if let Some(note) = history.and_then(|history| notes.applied.remove(&history)) {
             return note;

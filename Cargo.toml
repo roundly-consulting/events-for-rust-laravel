@@ -57,6 +57,25 @@ mysql = [
     "translatable-for-rust-laravel/mysql",
 ]
 
+## Host models (organizers, attendees, co-hosts, invitees, venue owners, actors) keyed by UUID
+## (`EVENTS_KEY_TYPE=uuid`) instead of an integer. Lifecycle's actors take the same type.
+uuid-keys = ["lifecycle-for-rust-laravel/uuid-actor-keys"]
+## Host models keyed by ULID (`EVENTS_KEY_TYPE=ulid`).
+ulid-keys = ["lifecycle-for-rust-laravel/ulid-actor-keys"]
+## Events keyed by a version 7 UUID (`EVENTS_PRIMARY_KEY_TYPE=uuid`) instead of an auto-incrementing
+## integer. Lifecycle's subjects, tags' taggables and slug history take the same type.
+uuid-ids = [
+    "lifecycle-for-rust-laravel/uuid-keys",
+    "tags-for-rust-laravel/uuid-keys",
+    "sluggable-for-rust-laravel/uuid-keys",
+]
+## Events keyed by a ULID (`EVENTS_PRIMARY_KEY_TYPE=ulid`).
+ulid-ids = [
+    "lifecycle-for-rust-laravel/ulid-keys",
+    "tags-for-rust-laravel/ulid-keys",
+    "sluggable-for-rust-laravel/ulid-keys",
+]
+
 [package.metadata.docs.rs]
 features = ["sqlite"]
 

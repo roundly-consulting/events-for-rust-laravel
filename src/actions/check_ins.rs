@@ -272,7 +272,7 @@ impl UndoCheckIn {
                     .checked_in_guests(None::<i64>)
                     .check_in_method(None::<CheckInMethod>)
                     .checked_in_by_type(None::<String>)
-                    .checked_in_by_id(None::<i64>)
+                    .checked_in_by_id(None::<crate::keys::HostKey>)
                     .await?
                     == 1;
             let rsvp = Rsvp::query()

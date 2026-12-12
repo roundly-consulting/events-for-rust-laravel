@@ -16,7 +16,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::config::EventsConfig;
 use crate::enums::{EventPhase, GuestList, InvitationStatus, RsvpStatus, Visibility};
 use crate::error::EventsError;
-use crate::hosts::{Hosts, int_key};
+use crate::hosts::{Hosts, host_key};
 use crate::models::{Event, EventHost, EventInvitation, Rsvp, Venue};
 
 /// The host's authorization (the PHP gate): abilities by name, and overrides of the package's
@@ -82,8 +82,8 @@ pub(crate) async fn model_allows(organizer: &ModelRef, user: &ModelRef) -> Resul
     }
 }
 
-fn normalized(reference: &ModelRef) -> (String, Option<i64>) {
-    (reference.kind.clone(), int_key(reference).ok())
+fn normalized(reference: &ModelRef) -> (String, Option<crate::keys::HostKey>) {
+    (reference.kind.clone(), host_key(reference).ok())
 }
 
 /// Whether `user` is an admin or its organizer allows it (`manage_hosts`, `transfer`).
@@ -137,7 +137,7 @@ pub async fn is_invited_or_attending(event: &Event, viewer: Option<&ModelRef>) -
     let Some(viewer) = viewer else {
         return Ok(false);
     };
-    let Ok(id) = int_key(viewer) else {
+    let Ok(id) = host_key(viewer) else {
         return Ok(false);
     };
     let invited = EventInvitation::query()
@@ -185,7 +185,7 @@ async fn is_going(event: &Event, user: Option<&ModelRef>) -> Result<bool, Events
     let Some(user) = user else {
         return Ok(false);
     };
-    let Ok(id) = int_key(user) else {
+    let Ok(id) = host_key(user) else {
         return Ok(false);
     };
     Ok(Rsvp::query()

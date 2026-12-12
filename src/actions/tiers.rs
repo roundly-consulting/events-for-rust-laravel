@@ -1,5 +1,6 @@
 //! Ticket types (the PHP `Actions/Tiers`).
 
+use crate::keys::EventId;
 use laravel::db::col;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -17,7 +18,7 @@ fn instant(value: Option<&crate::time::WallTime>, zone: &str) -> Result<Option<l
 }
 
 /// Refuses a key another ticket type of the event (live or trashed) holds.
-async fn assert_key_free(event: i64, key: &str, except: Option<i64>) -> Result<(), EventsError> {
+async fn assert_key_free(event: EventId, key: &str, except: Option<i64>) -> Result<(), EventsError> {
     let mut query = AdmissionTier::query()
         .filter(AdmissionTier::event_id.eq(event))
         .filter(AdmissionTier::key.eq(key.to_owned()));

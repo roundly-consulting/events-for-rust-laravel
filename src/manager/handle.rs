@@ -1,6 +1,7 @@
 //! One event's API (the PHP `EventHandle`, `EventTiers`, `EventAttendees`, `EventWaitlist`,
 //! `EventHosts`, `EventInvitations`, `EventLabels` and `PendingRsvp`).
 
+use crate::keys::EventId;
 use lifecycle_for_rust_laravel::LifecycleHandle;
 use lifecycle_for_rust_laravel::data::{Denial, Payload, TransitionResult};
 use media_library_for_rust_laravel::data::FileSource;
@@ -882,7 +883,7 @@ pub struct EventAttendees<'a> {
     handle: &'a EventHandle,
 }
 
-async fn who_ref(event: i64, who: &Who) -> Option<ModelRef> {
+async fn who_ref(event: EventId, who: &Who) -> Option<ModelRef> {
     match who {
         Who::Attendee(attendee) => Some(attendee.clone()),
         Who::Rsvp(id) => crate::seats::rsvp_by_id(event, *id)
@@ -1226,7 +1227,7 @@ impl EventHosts<'_> {
     pub async fn has(&self, host: &ModelRef) -> Result<bool, EventsError> {
         crate::fake::running()?;
         self.handle.authorize("view").await?;
-        let Ok(id) = crate::hosts::int_key(host) else {
+        let Ok(id) = crate::hosts::host_key(host) else {
             return Ok(false);
         };
         Ok(EventHost::query()

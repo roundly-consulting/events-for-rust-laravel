@@ -1,5 +1,6 @@
 //! The sweep and the repair (the PHP `Actions/Maintenance` and `ClaimReminderAction`).
 
+use crate::keys::EventId;
 use laravel::db::{col, values};
 use laravel::time::Timestamp;
 
@@ -31,7 +32,7 @@ impl SweepEvents {
     /// A database failure.
     pub async fn execute(&self, options: SweepOptions) -> Result<SweepResult, EventsError> {
         let mut result = SweepResult::default();
-        let mut ids: Vec<i64> = Rsvp::query()
+        let mut ids: Vec<EventId> = Rsvp::query()
             .filter(Rsvp::status.eq(RsvpStatus::Held))
             .filter(Rsvp::held_until.le(time::now()))
             .order_by(Rsvp::event_id.asc())
@@ -75,15 +76,18 @@ async fn reminders(options: SweepOptions) -> Result<(u64, u64), EventsError> {
     let two_days_ago = Timestamp::from_second(now.as_second() - 2 * 86_400).unwrap_or(now);
     let chunk = options.chunk.max(1);
     let (mut reminders, mut notified) = (0_u64, 0_u64);
-    let mut after = 0_i64;
+    let mut after: Option<EventId> = None;
     let mut seen = 0_usize;
     loop {
-        let events = Event::query()
+        let mut page = Event::query()
             .filter(Event::live())
             .filter(col("status").is_in(statuses.clone()))
             .filter(Event::starts_at.gt(now) | (Event::all_day.eq(true) & Event::starts_at.gt(two_days_ago)))
-            .filter(Event::starts_at.le(horizon))
-            .filter(Event::id.gt(after))
+            .filter(Event::starts_at.le(horizon));
+        if let Some(after) = after {
+            page = page.filter(Event::id.gt(after));
+        }
+        let events = page
             .order_by(Event::id.asc())
             .limit(u64::try_from(chunk).unwrap_or(u64::MAX))
             .get()
@@ -91,8 +95,9 @@ async fn reminders(options: SweepOptions) -> Result<(u64, u64), EventsError> {
         if events.is_empty() {
             break;
         }
+        crate::keys::advanced("events", after.as_ref(), events.iter().map(|event| &event.id))?;
         for event in &events {
-            after = event.id;
+            after = Some(event.id);
             if options.limit.is_some_and(|limit| seen >= limit) {
                 return Ok((reminders, notified));
             }
@@ -192,10 +197,13 @@ impl RepairEvents {
             report.orphans_released = orphans(options.dry_run).await?;
         }
         if options.counts {
-            let mut after = 0_i64;
+            let mut after: Option<EventId> = None;
             loop {
-                let events = Event::query()
-                    .filter(Event::id.gt(after))
+                let mut page = Event::query();
+                if let Some(after) = after {
+                    page = page.filter(Event::id.gt(after));
+                }
+                let events = page
                     .order_by(Event::id.asc())
                     .limit(u64::try_from(options.chunk.max(1)).unwrap_or(u64::MAX))
                     .get()
@@ -203,8 +211,9 @@ impl RepairEvents {
                 if events.is_empty() {
                     break;
                 }
+                crate::keys::advanced("events", after.as_ref(), events.iter().map(|event| &event.id))?;
                 for event in events {
-                    after = event.id;
+                    after = Some(event.id);
                     report.events_checked += 1;
                     if counts(event.id, options.dry_run).await? {
                         report.counters_fixed += 1;
@@ -216,7 +225,7 @@ impl RepairEvents {
     }
 }
 
-async fn counts(event: i64, dry_run: bool) -> Result<bool, EventsError> {
+async fn counts(event: EventId, dry_run: bool) -> Result<bool, EventsError> {
     seats::transaction(async move || {
         seats::lock_event(event, true).await?;
         let stored = seats::stored_counters(event).await?;
@@ -249,7 +258,7 @@ async fn counts(event: i64, dry_run: bool) -> Result<bool, EventsError> {
 /// Releases the RSVPs whose attendee row is gone.
 async fn orphans(dry_run: bool) -> Result<u64, EventsError> {
     let hosts = Hosts::current().await;
-    let mut pairs: Vec<(String, i64)> = Rsvp::query()
+    let mut pairs: Vec<(String, crate::keys::HostKey)> = Rsvp::query()
         .get()
         .await?
         .into_iter()
@@ -262,7 +271,8 @@ async fn orphans(dry_run: bool) -> Result<u64, EventsError> {
         if !hosts.is_attendee_type(&kind) {
             continue;
         }
-        let attendee = package_toolkit_for_rust_laravel::reference::ModelRef::new(kind.clone(), id);
+        let attendee =
+            package_toolkit_for_rust_laravel::reference::ModelRef::new(kind.clone(), crate::keys::host_ref(&id));
         if hosts.load_attendee(&attendee).await?.is_some() {
             continue;
         }

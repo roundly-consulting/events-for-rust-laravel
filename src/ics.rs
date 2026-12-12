@@ -355,7 +355,7 @@ impl Feeds {
     /// A database failure.
     pub async fn of(&self, attendee: &ModelRef, include_private: bool) -> Result<IcsCalendar, EventsError> {
         let config = EventsConfig::current();
-        let id = crate::hosts::int_key(attendee)?;
+        let id = crate::hosts::host_key(attendee)?;
         let going = Rsvp::query()
             .filter(Rsvp::attendee_type.eq(attendee.kind.clone()))
             .filter(Rsvp::attendee_id.eq(id))

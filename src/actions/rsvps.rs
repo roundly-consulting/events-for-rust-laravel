@@ -7,7 +7,7 @@ use crate::data::{PaymentRequest, RsvpRequest, TierRef, Who};
 use crate::enums::{EventPhase, RsvpStatus};
 use crate::error::EventsError;
 use crate::events::{RsvpCancelled, RsvpChanged};
-use crate::hosts::int_key;
+use crate::hosts::host_key;
 use crate::models::{Event, Rsvp};
 use crate::seats::{self, RsvpDraft, SeatBook, SeatChange};
 use crate::{lifecycle, payments, time};
@@ -61,7 +61,7 @@ impl RespondToEvent {
     /// `tier_not_on_sale`, `guest_count_out_of_range`, `invalid_rsvp_transition`,
     /// `event_not_found`, `event_trashed`.
     pub async fn execute(&self, event: &Event, request: &RsvpRequest) -> Result<Rsvp, EventsError> {
-        int_key(&request.attendee)?;
+        host_key(&request.attendee)?;
         split(request.actor.as_ref())?;
         let (id, request) = (event.id, request.clone());
         let (rsvp, before_key) = seats::transaction(async move || {
@@ -98,7 +98,7 @@ impl AddAttendee {
         over_capacity: bool,
         actor: Option<&ModelRef>,
     ) -> Result<Rsvp, EventsError> {
-        int_key(attendee)?;
+        host_key(attendee)?;
         split(actor)?;
         let (id, attendee, tier, actor) = (event.id, attendee.clone(), tier.cloned(), actor.cloned());
         seats::transaction(async move || {
@@ -530,7 +530,7 @@ impl PromoteWaitlist {
 /// Releases every RSVP of an attendee that is going away (the PHP
 /// `ReleaseAttendeeRsvpsAction`, run when a host attendee is deleted). Returns how many.
 pub(crate) async fn release_attendee(attendee: &ModelRef) -> Result<usize, EventsError> {
-    let Ok(attendee_id) = int_key(attendee) else {
+    let Ok(attendee_id) = host_key(attendee) else {
         return Ok(0);
     };
     let found = Rsvp::query()

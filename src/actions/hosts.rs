@@ -5,7 +5,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use super::split;
 use crate::error::EventsError;
 use crate::events::{CoHostAdded, CoHostRemoved};
-use crate::hosts::int_key;
+use crate::hosts::host_key;
 use crate::models::{Event, EventHost};
 use crate::{seats, time};
 
@@ -15,7 +15,7 @@ pub(crate) async fn write_co_host(
     host: &ModelRef,
     actor: Option<&ModelRef>,
 ) -> Result<bool, EventsError> {
-    let host_id = int_key(host)?;
+    let host_id = host_key(host)?;
     let (added_by_type, added_by_id) = split(actor)?;
     if event.organizer_type == host.kind && event.organizer_id == host_id {
         return Ok(false);
@@ -81,7 +81,7 @@ impl RemoveCoHost {
         let (id, host, actor) = (event.id, host.clone(), actor.cloned());
         seats::transaction(async move || {
             let event = seats::lock_event(id, false).await?;
-            let Ok(host_id) = int_key(&host) else {
+            let Ok(host_id) = host_key(&host) else {
                 return Ok(false);
             };
             let removed = EventHost::query()

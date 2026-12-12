@@ -2,6 +2,14 @@
 //! times, the code / token / input normalisers, a scenario of JSON API calls, the calendar and
 //! the JSON-LD.
 
+// Integer host keys and event ids; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` /
+// `uuid-ids` / `ulid-ids` builds.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
 // Test bodies follow the PHP scenarios step by step, and `laravel::test` needs `async`.
 #![allow(clippy::too_many_lines, clippy::unused_async, clippy::type_complexity)]
 

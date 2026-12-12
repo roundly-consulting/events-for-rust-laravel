@@ -18,14 +18,15 @@ use std::sync::Arc;
 
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::async_trait;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde::Serialize;
 
 use crate::error::EventsError;
+use crate::keys::{self, HostKey};
 
 /// A host model that organizes or co-hosts events: a user, a team, an organization (the PHP
 /// `Organizer` contract with the `OrganizesEvents` defaults).
-pub trait Organizer: Model<Key = i64> + Serialize {
+pub trait Organizer: Model<Key = HostKey> + Serialize {
     /// The name calendars and structured data show (the `name` column, else the key).
     fn event_organizer_name(&self) -> String {
         column_text(self, "name").unwrap_or_else(|| Self::META.key.get(self).to_string())
@@ -44,16 +45,16 @@ pub trait Organizer: Model<Key = i64> + Serialize {
 
     /// Whether `user` manages events on this organizer's behalf (by default: it is the user).
     fn allows_event_management_by(&self, user: &ModelRef) -> impl Future<Output = laravel::Result<bool>> + Send {
-        let me = ModelRef::new(Self::META.morph, *Self::META.key.get(self));
+        let me = ModelRef::new(Self::META.morph, keys::host_ref(Self::META.key.get(self)));
         let user = user.clone();
         async move { Ok(me == user) }
     }
 
     /// The keys of the organizers of this type `user` manages (the PHP
     /// `scopeManagingEventsFor`): by default the user itself when it is one.
-    fn managing_events_for(user: &ModelRef) -> impl Future<Output = laravel::Result<Vec<i64>>> + Send {
-        let own = match (&user.id, user.kind == Self::META.morph) {
-            (RefKey::Int(id), true) => vec![*id],
+    fn managing_events_for(user: &ModelRef) -> impl Future<Output = laravel::Result<Vec<HostKey>>> + Send {
+        let own = match (keys::host(&user.id), user.kind == Self::META.morph) {
+            (Some(id), true) => vec![id],
             _ => Vec::new(),
         };
         async move { Ok(own) }
@@ -62,7 +63,7 @@ pub trait Organizer: Model<Key = i64> + Serialize {
 
 /// A host model that attends events (the PHP `AttendsEvents` trait): its deletion releases its
 /// RSVPs and its notices go to its mail address.
-pub trait Attendee: Model<Key = i64> + Serialize {
+pub trait Attendee: Model<Key = HostKey> + Serialize {
     /// The name on guest lists (the `name` column).
     fn event_attendee_name(&self) -> Option<String> {
         column_text(self, "name")
@@ -113,14 +114,14 @@ pub(crate) trait LoadedAttendee: Send + Sync {
 #[async_trait]
 pub(crate) trait OrganizerType: Send + Sync {
     fn morph(&self) -> &'static str;
-    async fn find(&self, id: i64) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>>;
-    async fn managing(&self, user: &ModelRef) -> laravel::Result<Vec<i64>>;
+    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>>;
+    async fn managing(&self, user: &ModelRef) -> laravel::Result<Vec<HostKey>>;
 }
 
 #[async_trait]
 pub(crate) trait AttendeeType: Send + Sync {
     fn morph(&self) -> &'static str;
-    async fn find(&self, id: i64) -> laravel::Result<Option<Box<dyn LoadedAttendee>>>;
+    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedAttendee>>>;
 }
 
 struct OrganizerOf<M>(PhantomData<fn() -> M>);
@@ -167,14 +168,14 @@ impl<M: Organizer> OrganizerType for OrganizerOf<M> {
         M::META.morph
     }
 
-    async fn find(&self, id: i64) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
+    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
         Ok(package_toolkit_for_rust_laravel::database::query::<M>()
             .find(id)
             .await?
             .map(|row| Box::new(OrganizerRow(row)) as Box<dyn LoadedOrganizer>))
     }
 
-    async fn managing(&self, user: &ModelRef) -> laravel::Result<Vec<i64>> {
+    async fn managing(&self, user: &ModelRef) -> laravel::Result<Vec<HostKey>> {
         M::managing_events_for(user).await
     }
 }
@@ -185,7 +186,7 @@ impl<M: Attendee> AttendeeType for AttendeeOf<M> {
         M::META.morph
     }
 
-    async fn find(&self, id: i64) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
+    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
         Ok(package_toolkit_for_rust_laravel::database::query::<M>()
             .find(id)
             .await?
@@ -253,18 +254,18 @@ impl Hosts {
         &self,
         reference: &ModelRef,
     ) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
-        let (Some(kind), RefKey::Int(id)) = (self.organizer_type(&reference.kind), &reference.id) else {
+        let (Some(kind), Some(id)) = (self.organizer_type(&reference.kind), keys::host(&reference.id)) else {
             return Ok(None);
         };
-        kind.find(*id).await
+        kind.find(id).await
     }
 
     /// The attendee `reference`, loaded.
     pub(crate) async fn load_attendee(&self, reference: &ModelRef) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
-        let (Some(kind), RefKey::Int(id)) = (self.attendee_type(&reference.kind), &reference.id) else {
+        let (Some(kind), Some(id)) = (self.attendee_type(&reference.kind), keys::host(&reference.id)) else {
             return Ok(None);
         };
-        kind.find(*id).await
+        kind.find(id).await
     }
 
     /// Whether `morph` is a registered attendee type.
@@ -293,10 +294,10 @@ impl Hosts {
     /// # Errors
     ///
     /// [`EventsError::UnknownAlias`] for an unregistered alias.
-    pub(crate) fn organizer_ref(&self, alias: &str, id: i64) -> Result<ModelRef, EventsError> {
+    pub(crate) fn organizer_ref(&self, alias: &str, id: HostKey) -> Result<ModelRef, EventsError> {
         self.organizers
             .get(alias)
-            .map(|kind| ModelRef::new(kind.morph(), id))
+            .map(|kind| ModelRef::new(kind.morph(), keys::host_ref(&id)))
             .ok_or_else(EventsError::unknown_alias)
     }
 
@@ -305,16 +306,16 @@ impl Hosts {
     /// # Errors
     ///
     /// [`EventsError::UnknownAlias`] for an unregistered alias.
-    pub(crate) fn attendee_ref(&self, alias: &str, id: i64) -> Result<ModelRef, EventsError> {
+    pub(crate) fn attendee_ref(&self, alias: &str, id: HostKey) -> Result<ModelRef, EventsError> {
         self.attendees
             .get(alias)
-            .map(|kind| ModelRef::new(kind.morph(), id))
+            .map(|kind| ModelRef::new(kind.morph(), keys::host_ref(&id)))
             .ok_or_else(EventsError::unknown_alias)
     }
 
     /// Every organizer type's keys `user` manages, by morph name (the PHP
     /// `EventManagers::scope` classes: the organizer types plus the user's own type).
-    pub(crate) async fn managed_by(&self, user: &ModelRef) -> laravel::Result<Vec<(String, Vec<i64>)>> {
+    pub(crate) async fn managed_by(&self, user: &ModelRef) -> laravel::Result<Vec<(String, Vec<HostKey>)>> {
         let mut managed = Vec::new();
         let mut own = false;
         for kind in self.organizers.values() {
@@ -322,23 +323,27 @@ impl Hosts {
             own |= kind.morph() == user.kind;
             managed.push((kind.morph().to_owned(), ids));
         }
-        if !own && let RefKey::Int(id) = user.id {
+        if !own && let Some(id) = keys::host(&user.id) {
             managed.push((user.kind.clone(), vec![id]));
         }
         Ok(managed)
     }
 }
 
-/// The key of an integer reference.
+/// The key of a host reference as the event tables store it (`events.key_type`), canonical
+/// spellings only (the PHP `KeyTypes::assertMorphable`).
 ///
 /// # Errors
 ///
-/// [`EventsError::Usage`] for a string key: the event tables keep host keys as bigints.
-pub(crate) fn int_key(reference: &ModelRef) -> Result<i64, EventsError> {
-    reference.int_key().ok_or_else(|| {
+/// [`EventsError::Usage`] for a key of another type or spelling.
+pub(crate) fn host_key(reference: &ModelRef) -> Result<HostKey, EventsError> {
+    keys::host(&reference.id).ok_or_else(|| {
         EventsError::usage(format!(
-            "The {} key \"{}\" isn't an integer: the event tables store host keys as bigints.",
-            reference.kind, reference.id
+            "The {} key \"{}\" isn't a canonical {} key: the event tables store host keys as {} (events.key_type).",
+            reference.kind,
+            reference.id,
+            keys::described(keys::host_key_type()),
+            keys::host_key_type()
         ))
     })
 }
@@ -348,10 +353,18 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
     fn a_host_key_is_read_canonically() {
-        assert_eq!(int_key(&ModelRef::new("user", "5")).ok(), Some(5));
+        assert_eq!(host_key(&ModelRef::new("user", "5")).ok(), Some(5));
         for spelling in ["05", "+5", " 5", "x"] {
-            assert!(int_key(&ModelRef::new("user", spelling)).is_err(), "{spelling}");
+            assert!(host_key(&ModelRef::new("user", spelling)).is_err(), "{spelling}");
         }
+    }
+
+    #[test]
+    #[cfg(any(feature = "uuid-keys", feature = "ulid-keys"))]
+    fn an_integer_host_key_is_refused_by_a_string_build() {
+        let error = host_key(&ModelRef::new("user", 5)).err().map(|error| error.to_string());
+        assert!(error.is_some_and(|message| message.contains("events.key_type")));
     }
 }

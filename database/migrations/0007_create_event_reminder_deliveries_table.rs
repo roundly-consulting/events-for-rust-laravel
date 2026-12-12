@@ -6,7 +6,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_reminder_deliveries", |table| {
             table.id();
-            table.big_integer("event_id").unsigned();
+            crate::keys::event_column(table);
             table.string("offset").length(32);
             table.date_time("starts_at");
             table.date_time("dispatched_at").nullable();

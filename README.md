@@ -43,6 +43,13 @@ cargo add geolocation-for-rust-laravel
 cargo add qr-for-rust-laravel
 ```
 
+Host models keyed by UUID or ULID take the `uuid-keys` / `ulid-keys` feature (`EVENTS_KEY_TYPE`);
+events keyed by UUID or ULID take `uuid-ids` / `ulid-ids` (`EVENTS_PRIMARY_KEY_TYPE`):
+
+```toml
+events-for-rust-laravel = { version = "0.1", features = ["uuid-keys", "uuid-ids"] }
+```
+
 Your app adds those crates' providers too. The crate's `sqlite`, `postgres` and
 `mysql` features are for its standalone builds, tests and docs.rs only: your app's own
 `laravel-rust` driver feature (`database-postgres`, `database-mysql` or `database-sqlite`)

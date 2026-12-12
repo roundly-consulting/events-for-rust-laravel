@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 use laravel::db::sqlx::AssertSqlSafe;
-use laravel::db::{Builder, Condition};
+use laravel::db::{Builder, Condition, col};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use query_builder_for_rust_laravel::{
     AllowedFilter, AllowedSort, FilterInput, FilterValueShape, QueryBuilder, QueryBuilderRequest, ShapedValue, Sort,
@@ -103,7 +103,7 @@ fn organizer(value: &str, hosts: &Hosts) -> Result<ModelRef, EventsError> {
         .split_once(':')
         .filter(|(alias, key)| !alias.is_empty() && !key.is_empty())
         .ok_or_else(EventsError::unknown_alias)?;
-    let id = package_toolkit_for_rust_laravel::reference::parse_int_key(key).ok_or_else(EventsError::unknown_alias)?;
+    let id = crate::keys::host_text(key).ok_or_else(EventsError::unknown_alias)?;
     hosts.organizer_ref(alias, id)
 }
 
@@ -243,7 +243,7 @@ async fn base(viewer: Option<&ModelRef>, mine: Option<&str>) -> Result<Builder<E
             .filter(visibility::published()?));
     };
     let Some(viewer) = viewer else {
-        return Ok(query.filter(Event::id.lt(0_i64)));
+        return Ok(query.filter(col("events.id").is_null()));
     };
     let own = match mine {
         "organizing" => visibility::managed_condition(viewer).await?,
@@ -319,5 +319,5 @@ pub(crate) async fn query(
 }
 
 fn everything() -> Condition {
-    Event::id.gt(i64::MIN)
+    col("events.id").is_not_null()
 }

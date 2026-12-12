@@ -11,7 +11,7 @@ pub struct ReminderDelivery {
     /// The key.
     pub id: i64,
     /// The event.
-    pub event_id: i64,
+    pub event_id: crate::keys::EventId,
     /// The ISO-8601 offset.
     pub offset: String,
     /// The start the reminder was for.

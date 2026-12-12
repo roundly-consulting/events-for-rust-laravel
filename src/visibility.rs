@@ -12,7 +12,7 @@ use crate::actions::events::{CATEGORY, LABEL};
 use crate::config::EventsConfig;
 use crate::enums::{AttendanceMode, EventPhase, InvitationStatus, RsvpStatus, Visibility};
 use crate::error::EventsError;
-use crate::hosts::{Hosts, int_key};
+use crate::hosts::{Hosts, host_key};
 use crate::models::{AdmissionTier, Event, EventHost, EventInvitation, Rsvp, Venue};
 use crate::{lifecycle, policy, time};
 
@@ -48,13 +48,13 @@ pub async fn managed_condition(user: &ModelRef) -> Result<Condition, EventsError
         seen_user_type |= morph == user.kind;
         managed.push(scoped(&morph, ids));
     }
-    if !seen_user_type && let Ok(id) = int_key(user) {
+    if !seen_user_type && let Ok(id) = host_key(user) {
         managed.push(scoped(&user.kind, vec![id]));
     }
     Ok(any(managed))
 }
 
-fn scoped(morph: &str, ids: Vec<i64>) -> Condition {
+fn scoped(morph: &str, ids: Vec<crate::keys::HostKey>) -> Condition {
     let hosting = EventHost::query()
         .filter(EventHost::host_type.eq(morph.to_owned()))
         .filter(EventHost::host_id.is_in(ids.clone()))
@@ -79,7 +79,7 @@ pub async fn visible_condition(viewer: Option<&ModelRef>) -> Result<Condition, E
     let Some(viewer) = viewer else {
         return Ok(open);
     };
-    let Ok(id) = int_key(viewer) else {
+    let Ok(id) = host_key(viewer) else {
         return Ok(open);
     };
     let invited = EventInvitation::query()
@@ -132,7 +132,7 @@ pub fn published() -> Result<Condition, EventsError> {
 ///
 /// `invalid_reference` for a non-integer key.
 pub fn rsvp_of(attendee: &ModelRef, status: RsvpStatus) -> Result<Condition, EventsError> {
-    let id = int_key(attendee)?;
+    let id = host_key(attendee)?;
     Ok(Event::id.is_in(
         Rsvp::query()
             .filter(Rsvp::attendee_type.eq(attendee.kind.clone()))
@@ -253,7 +253,7 @@ pub async fn filter_condition(filters: &Filters) -> Result<Condition, EventsErro
         );
     }
     if let Some(organizer) = &filters.organizer {
-        let id = int_key(organizer)?;
+        let id = host_key(organizer)?;
         parts.push(Event::organizer_type.eq(organizer.kind.clone()) & Event::organizer_id.eq(id));
     }
     let mut venues = filters.venues.clone();

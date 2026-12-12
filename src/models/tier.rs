@@ -15,7 +15,7 @@ pub struct AdmissionTier {
     /// The key.
     pub id: i64,
     /// The event.
-    pub event_id: i64,
+    pub event_id: crate::keys::EventId,
     /// The key within the event (`general`, `vip`).
     pub key: String,
     /// The name per locale.

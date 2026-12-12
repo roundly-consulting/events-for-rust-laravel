@@ -15,7 +15,7 @@ use crate::error::EventsError;
 use crate::events::{
     EventCreated, EventDeleted, EventMovedOnline, EventRestored, EventUpdated, OrganizerTransferred, PosterChanged,
 };
-use crate::hosts::int_key;
+use crate::hosts::host_key;
 use crate::models::{Event, EventHost, Rsvp, Venue};
 use crate::seats::{self, SeatBook};
 use crate::time::{self, ResolvedSchedule, ScheduleInput, WallTime};
@@ -64,7 +64,7 @@ impl CreateEvent {
             .organizer
             .clone()
             .ok_or_else(|| EventsError::event("event_organizer_required"))?;
-        let organizer_id = int_key(&organizer)?;
+        let organizer_id = host_key(&organizer)?;
         let actor = data.actor.clone();
         if let Some(actor) = &actor {
             policy::authorize(Some(actor), "create", None).await?;
@@ -109,7 +109,7 @@ impl CreateEvent {
         let max_guests = input::non_negative(data.max_guests, "max_guests")?.unwrap_or(config.default_max_guests);
         let reminders = input::reminders(data.reminders.as_deref())?;
         for host in &data.co_hosts {
-            int_key(host)?;
+            host_key(host)?;
         }
         let slug = match &data.slug {
             Some(slugs) if !slugs.is_empty() => Some(
@@ -1013,7 +1013,7 @@ impl TransferOrganizer {
         keep_as_host: bool,
         actor: Option<&ModelRef>,
     ) -> Result<Event, EventsError> {
-        let organizer_id = int_key(organizer)?;
+        let organizer_id = host_key(organizer)?;
         if let Some(actor) = actor
             && !policy::model_allows(organizer, actor).await?
             && !policy::is_admin(Some(actor)).await

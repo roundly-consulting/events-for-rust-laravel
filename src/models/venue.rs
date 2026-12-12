@@ -2,7 +2,7 @@ use laravel::db::{Condition, col};
 use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 use translatable_for_rust_laravel::{TranslatableApi, Translations};
 
@@ -17,7 +17,7 @@ pub struct Venue {
     #[serde(skip)]
     pub owner_type: Option<String>,
     /// The owner's key.
-    pub owner_id: Option<i64>,
+    pub owner_id: Option<crate::keys::HostKey>,
     /// The name per locale.
     pub name: Translations,
     /// The slug (stable once set).
@@ -82,11 +82,11 @@ impl Venue {
     /// Venues owned by `owner`.
     #[must_use]
     pub fn owned_by(owner: &ModelRef) -> Condition {
-        let id = match owner.id {
-            RefKey::Int(id) => id,
-            RefKey::String(_) => -1,
-        };
-        col("event_venues.owner_type").eq(owner.kind.clone()) & col("event_venues.owner_id").eq(id)
+        // A key this build doesn't store owns nothing: `id IS NULL` never matches a row.
+        crate::keys::host(&owner.id).map_or_else(
+            || col("event_venues.id").is_null(),
+            |id| col("event_venues.owner_type").eq(owner.kind.clone()) & col("event_venues.owner_id").eq(id),
+        )
     }
 
     /// Whether the venue is deleted.
@@ -99,7 +99,7 @@ impl Venue {
     #[must_use]
     pub fn owner(&self) -> Option<ModelRef> {
         match (&self.owner_type, self.owner_id) {
-            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), RefKey::Int(id))),
+            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), crate::keys::host_ref(&id))),
             _ => None,
         }
     }
@@ -186,10 +186,7 @@ impl VenueFactory {
     #[must_use]
     pub fn owned_by(self, owner: &ModelRef) -> Self {
         let kind = owner.kind.clone();
-        let id = match owner.id {
-            RefKey::Int(id) => id,
-            RefKey::String(_) => 0,
-        };
+        let id = crate::keys::host(&owner.id).unwrap_or_else(crate::keys::placeholder_host);
         self.state(move |venue, _| venue.owner_type(Some(kind.clone())).owner_id(Some(id)))
     }
 

@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use crate::config::EventsConfig;
 use crate::enums::{EventPhase, InvitationStatus, RsvpStatus};
 use crate::error::EventsError;
-use crate::hosts::{Hosts, int_key};
+use crate::hosts::{Hosts, host_key};
 use crate::models::{Event, EventInvitation, Rsvp};
 use crate::{NAMESPACE, time};
 
@@ -260,7 +260,7 @@ pub(crate) async fn send(
     let queue = EventsConfig::current().notifications_queue.trim().to_owned();
     let mut count = 0;
     for recipient in recipients {
-        if !hosts.is_attendee_type(&recipient.kind) || int_key(recipient).is_err() {
+        if !hosts.is_attendee_type(&recipient.kind) || host_key(recipient).is_err() {
             continue;
         }
         let job = SendEventNoticeJob {
@@ -268,7 +268,7 @@ pub(crate) async fn send(
             event_id: event.id,
             rsvp_id: rsvp,
             recipient_type: recipient.kind.clone(),
-            recipient_id: int_key(recipient)?,
+            recipient_id: host_key(recipient)?,
             data: data.clone(),
         };
         let pending = job.dispatch();
@@ -305,7 +305,7 @@ async fn still_applies(
     if event.trashed() || !crate::policy::can_view(event, Some(recipient)).await? {
         return Ok(false);
     }
-    let Ok(id) = int_key(recipient) else {
+    let Ok(id) = host_key(recipient) else {
         return Ok(false);
     };
     if kind == "invited" {
@@ -595,13 +595,13 @@ pub struct SendEventNoticeJob {
     /// The type.
     pub kind: String,
     /// The event.
-    pub event_id: i64,
+    pub event_id: crate::keys::EventId,
     /// The RSVP it concerns.
     pub rsvp_id: Option<i64>,
     /// The recipient's morph type.
     pub recipient_type: String,
     /// The recipient's key.
-    pub recipient_id: i64,
+    pub recipient_id: crate::keys::HostKey,
     /// The extra values.
     pub data: NoticeData,
 }
@@ -617,7 +617,7 @@ async fn deliver(job: SendEventNoticeJob) -> Result<(), EventsError> {
     let Some(event) = Event::query().find(job.event_id).await? else {
         return Ok(());
     };
-    let recipient = ModelRef::new(job.recipient_type.clone(), job.recipient_id);
+    let recipient = ModelRef::new(job.recipient_type.clone(), crate::keys::host_ref(&job.recipient_id));
     let hosts = Hosts::current().await;
     let Some(attendee) = hosts.load_attendee(&recipient).await? else {
         return Ok(());

@@ -1,6 +1,7 @@
 //! Moving an event through its lifecycle (the PHP `EventTransitions`, `OnEventTransitioning` and
 //! `OnEventTransitioned`).
 
+use crate::keys::EventId;
 use std::sync::{Mutex, PoisonError};
 
 use laravel::model::Model;
@@ -45,7 +46,7 @@ pub(crate) enum Before {
 /// Applies `transition` to the event, under its row lock, retried on a deadlock (the PHP
 /// `EventTransitions::apply`).
 pub(crate) async fn apply(
-    event: i64,
+    event: EventId,
     transition: &str,
     ask: Ask,
     before: Before,
@@ -168,11 +169,11 @@ pub(crate) fn denied(error: LifecycleError, transition: &str) -> EventsError {
     }
 }
 
-fn is_event(subject: &ModelRef, lifecycle: &str) -> Option<i64> {
+fn is_event(subject: &ModelRef, lifecycle: &str) -> Option<EventId> {
     if subject.kind != Event::META.morph || lifecycle != "status" {
         return None;
     }
-    crate::hosts::int_key(subject).ok()
+    crate::keys::event(&subject.id)
 }
 
 /// Before the state is written, inside the transaction (the PHP `OnEventTransitioning`): bumps

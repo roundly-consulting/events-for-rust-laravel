@@ -9,7 +9,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("event_venues", |table| {
             table.id();
             table.string("owner_type").nullable();
-            table.big_integer("owner_id").unsigned().nullable();
+            crate::keys::host_column(table, "owner_id").nullable();
             table.index(["owner_type", "owner_id"]).name("ev_venues_owner_idx");
             table.json("name");
             table.string("slug").length(160);

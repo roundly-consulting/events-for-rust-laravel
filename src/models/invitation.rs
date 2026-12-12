@@ -1,6 +1,6 @@
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use super::Event;
 use crate::enums::InvitationStatus;
@@ -12,17 +12,17 @@ pub struct EventInvitation {
     /// The key.
     pub id: i64,
     /// The event.
-    pub event_id: i64,
+    pub event_id: crate::keys::EventId,
     /// The invitee's alias.
     #[serde(skip)]
     pub invitee_type: String,
     /// The invitee's key.
-    pub invitee_id: i64,
+    pub invitee_id: crate::keys::HostKey,
     /// Who invited (alias).
     #[serde(skip)]
     pub invited_by_type: Option<String>,
     /// Who invited (key).
-    pub invited_by_id: Option<i64>,
+    pub invited_by_id: Option<crate::keys::HostKey>,
     /// The state.
     pub status: InvitationStatus,
     /// The organizer's message.
@@ -46,14 +46,14 @@ impl EventInvitation {
     /// The invitee.
     #[must_use]
     pub fn invitee(&self) -> ModelRef {
-        ModelRef::new(self.invitee_type.clone(), RefKey::Int(self.invitee_id))
+        ModelRef::new(self.invitee_type.clone(), crate::keys::host_ref(&self.invitee_id))
     }
 
     /// Who invited.
     #[must_use]
     pub fn invited_by(&self) -> Option<ModelRef> {
         match (&self.invited_by_type, self.invited_by_id) {
-            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), RefKey::Int(id))),
+            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), crate::keys::host_ref(&id))),
             _ => None,
         }
     }
@@ -100,7 +100,7 @@ impl EventInvitationFactory {
         create!(EventInvitation {
             event: Event::factory(),
             invitee_type: "user",
-            invitee_id: 0_i64,
+            invitee_id: crate::keys::placeholder_host(),
             status: InvitationStatus::Pending,
         })
     }
@@ -109,10 +109,7 @@ impl EventInvitationFactory {
     #[must_use]
     pub fn invitee(self, invitee: &ModelRef) -> Self {
         let kind = invitee.kind.clone();
-        let id = match invitee.id {
-            RefKey::Int(id) => id,
-            RefKey::String(_) => 0,
-        };
+        let id = crate::keys::host(&invitee.id).unwrap_or_else(crate::keys::placeholder_host);
         self.state(move |row, _| row.invitee_type(&kind).invitee_id(id))
     }
 

@@ -8,7 +8,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_admission_tiers", |table| {
             table.id();
-            table.big_integer("event_id").unsigned();
+            crate::keys::event_column(table);
             table.string("key").length(64);
             table.json("name");
             table.json("description").nullable();

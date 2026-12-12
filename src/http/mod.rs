@@ -51,9 +51,9 @@ use input::{Input, Invalid, Rule, Validated};
 use resources::Viewer;
 
 /// A user type the API can serve: its key is a bigint, as the event tables store host keys.
-pub trait ApiUser: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static {}
+pub trait ApiUser: Authenticatable + Model<Key = crate::keys::HostKey> + Clone + Send + Sync + 'static {}
 
-impl<U: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static> ApiUser for U {}
+impl<U: Authenticatable + Model<Key = crate::keys::HostKey> + Clone + Send + Sync + 'static> ApiUser for U {}
 
 /// Marks that the provider mounted the API (resource links point at it).
 #[derive(Debug, Clone, Copy)]
@@ -414,7 +414,7 @@ enum Kind {
 
 /// The existing host model an alias and key name (the PHP `MorphAliases::resolve`).
 async fn resolve(hosts: &Hosts, kind: Kind, alias: &str, key: &str) -> Result<ModelRef, EventsError> {
-    let id = parse_int_key(key).ok_or_else(EventsError::unknown_alias)?;
+    let id = crate::keys::host_text(key).ok_or_else(EventsError::unknown_alias)?;
     if matches!(kind, Kind::Organizer | Kind::Person)
         && let Ok(reference) = hosts.organizer_ref(alias, id)
     {
@@ -1121,7 +1121,7 @@ async fn feed(request: Request) -> laravel::Result<Response> {
             let organizer = match input.text("organizer") {
                 Some(reference) => {
                     let (alias, key) = split(&reference)?;
-                    let id = key_of(key).ok_or_else(EventsError::unknown_alias)?;
+                    let id = crate::keys::host_text(key).ok_or_else(EventsError::unknown_alias)?;
                     Some(hosts.organizer_ref(alias, id)?)
                 }
                 None => None,

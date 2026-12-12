@@ -7,12 +7,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_invitations", |table| {
             table.id();
-            table.big_integer("event_id").unsigned();
+            crate::keys::event_column(table);
             table.string("invitee_type");
-            table.big_integer("invitee_id").unsigned();
+            crate::keys::host_column(table, "invitee_id");
             table.index(["invitee_type", "invitee_id"]).name("ev_invitations_invitee_idx");
             table.string("invited_by_type").nullable();
-            table.big_integer("invited_by_id").unsigned().nullable();
+            crate::keys::host_column(table, "invited_by_id").nullable();
             table.string("status").length(16);
             table.text("message").nullable();
             table.string("token_hash").length(64).nullable();

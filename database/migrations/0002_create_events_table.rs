@@ -10,14 +10,15 @@ use sluggable_for_rust_laravel::{Engine, SlugIndexSpec, SlugStorage, plan};
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("events", |table| {
-            table.id();
+            // `EVENTS_PRIMARY_KEY_TYPE`: the `uuid-ids` / `ulid-ids` feature picks the key.
+            crate::keys::event_primary_key(table);
             table.uuid("uuid");
             table.unique(["uuid"]).name("ev_events_uuid_unique");
             table.json("slug").nullable();
             table.json("title");
             table.json("description").nullable();
             table.string("organizer_type");
-            table.big_integer("organizer_id").unsigned();
+            crate::keys::host_column(table, "organizer_id");
             table.big_integer("venue_id").unsigned().nullable();
             table.text("online_url").nullable();
             table.string("status").length(64).nullable();

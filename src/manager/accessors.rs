@@ -139,7 +139,7 @@ impl Venues {
     /// A database failure.
     pub async fn owned_by(&self, owner: &ModelRef) -> Result<Vec<Venue>, EventsError> {
         crate::fake::running()?;
-        let id = crate::hosts::int_key(owner)?;
+        let id = crate::hosts::host_key(owner)?;
         Ok(Venue::query()
             .filter(Venue::live())
             .filter(Venue::owner_type.eq(owner.kind.clone()))

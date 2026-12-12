@@ -38,10 +38,14 @@ pub struct EventsConfig {
     /// Run the package migrations (`EVENTS_RUN_MIGRATIONS`); off when the host copies them.
     #[env("EVENTS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
-    /// The events' own key type (`EVENTS_PRIMARY_KEY_TYPE`): only `bigint`.
+    /// The events' own key type (`EVENTS_PRIMARY_KEY_TYPE`): `bigint`, `uuid` or `ulid`. It must be
+    /// the type this build stores ([`primary_key_type`](crate::primary_key_type)): `uuid` and
+    /// `ulid` need the `uuid-ids` / `ulid-ids` feature.
     #[env("EVENTS_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
-    /// The key type of the host reference columns (`EVENTS_KEY_TYPE`): only `bigint`.
+    /// The key type of the host reference columns (`EVENTS_KEY_TYPE`): `bigint`, `uuid` or `ulid`.
+    /// It must be the type this build stores ([`host_key_type`](crate::host_key_type)): `uuid`
+    /// and `ulid` need the `uuid-keys` / `ulid-keys` feature.
     #[env("EVENTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
     /// The default event zone (`EVENTS_TIMEZONE`); blank for the app's, then UTC.
@@ -365,14 +369,46 @@ impl EventsConfig {
         }
     }
 
+    /// The key types name this build's (the `uuid-*` / `ulid-*` features), and an organizer tag
+    /// scope has one key type to store.
+    fn validate_key_types(&self) -> Result<(), ConfigError> {
+        compiled_key_type(
+            "events.primary_key_type",
+            &self.primary_key_type,
+            crate::keys::primary_key_type(),
+            "uuid-ids` or `ulid-ids",
+        )?;
+        compiled_key_type(
+            "events.key_type",
+            &self.key_type,
+            crate::keys::host_key_type(),
+            "uuid-keys` or `ulid-keys",
+        )?;
+        // Tags keeps taggables (events) and scope owners (organizers) in one key type
+        // (`tags.key_type`), which this build sets to the events' own: organizers must match.
+        if let Some(scope) = blank(&self.tags_scope)
+            && crate::keys::host_key_type() != crate::keys::primary_key_type()
+        {
+            return Err(ConfigError::invalid(
+                "events.tags.scope",
+                scope,
+                format!(
+                    "blank: an organizer scope needs events.key_type ({}) equal to events.primary_key_type ({}), as tags.key_type covers both",
+                    crate::keys::host_key_type(),
+                    crate::keys::primary_key_type()
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     /// Checks every value (the PHP twin's strict readers, at boot).
     ///
     /// # Errors
     ///
     /// The first invalid value.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("events.primary_key_type", &self.primary_key_type, &["bigint"])?;
-        ensure_one_of("events.key_type", &self.key_type, &["bigint"])?;
+        self.validate_key_types()?;
         zone("events.defaults.timezone", &self.default_timezone)?;
         duration("events.defaults.duration", &self.default_duration)?;
         ensure_one_of(
@@ -773,4 +809,18 @@ impl EventsConfig {
     pub fn ability(value: &str) -> Option<&str> {
         blank(value)
     }
+}
+
+/// `value` (blank: `bigint`) is a key type, and the one this build stores.
+fn compiled_key_type(key: &str, value: &str, compiled: &str, features: &str) -> Result<(), ConfigError> {
+    let given = blank(value).unwrap_or("bigint").to_ascii_lowercase();
+    ensure_one_of(key, &given, &["bigint", "uuid", "ulid"])?;
+    if given != compiled {
+        return Err(ConfigError::invalid(
+            key,
+            value,
+            format!("{compiled}, the type this build stores (enable the `{features}` feature for another)"),
+        ));
+    }
+    Ok(())
 }

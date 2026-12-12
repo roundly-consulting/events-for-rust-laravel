@@ -4,7 +4,7 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::time::Timestamp;
 use money_for_rust_laravel::{Money, MoneyColumns};
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 
 use super::Event;
@@ -19,12 +19,12 @@ pub struct Rsvp {
     /// The key.
     pub id: i64,
     /// The event.
-    pub event_id: i64,
+    pub event_id: crate::keys::EventId,
     /// The attendee's morph alias.
     #[serde(skip)]
     pub attendee_type: String,
     /// The attendee's key.
-    pub attendee_id: i64,
+    pub attendee_id: crate::keys::HostKey,
     /// The ticket type.
     pub tier_id: Option<i64>,
     /// The state.
@@ -69,17 +69,17 @@ pub struct Rsvp {
     #[serde(skip)]
     pub checked_in_by_type: Option<String>,
     /// Who checked the attendee in (key).
-    pub checked_in_by_id: Option<i64>,
+    pub checked_in_by_id: Option<crate::keys::HostKey>,
     /// Who added the attendee (alias).
     #[serde(skip)]
     pub added_by_type: Option<String>,
     /// Who added the attendee (key).
-    pub added_by_id: Option<i64>,
+    pub added_by_id: Option<crate::keys::HostKey>,
     /// Who removed the attendee (alias).
     #[serde(skip)]
     pub removed_by_type: Option<String>,
     /// Who removed the attendee (key).
-    pub removed_by_id: Option<i64>,
+    pub removed_by_id: Option<crate::keys::HostKey>,
     /// Free host data.
     #[serde(skip)]
     pub meta: Option<Value>,
@@ -93,9 +93,9 @@ pub struct Rsvp {
     pub event: BelongsTo<Event>,
 }
 
-fn reference(kind: Option<&String>, id: Option<i64>) -> Option<ModelRef> {
+fn reference(kind: Option<&String>, id: Option<crate::keys::HostKey>) -> Option<ModelRef> {
     match (kind, id) {
-        (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), RefKey::Int(id))),
+        (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), crate::keys::host_ref(&id))),
         _ => None,
     }
 }
@@ -104,7 +104,7 @@ impl Rsvp {
     /// The attendee.
     #[must_use]
     pub fn attendee(&self) -> ModelRef {
-        ModelRef::new(self.attendee_type.clone(), RefKey::Int(self.attendee_id))
+        ModelRef::new(self.attendee_type.clone(), crate::keys::host_ref(&self.attendee_id))
     }
 
     /// Who checked the attendee in.
@@ -213,7 +213,7 @@ impl RsvpFactory {
         create!(Rsvp {
             event: Event::factory(),
             attendee_type: "user",
-            attendee_id: 0_i64,
+            attendee_id: crate::keys::placeholder_host(),
             status: RsvpStatus::Interested,
             responded_at: Some(time::now()),
         })
@@ -223,10 +223,7 @@ impl RsvpFactory {
     #[must_use]
     pub fn by(self, attendee: &ModelRef) -> Self {
         let kind = attendee.kind.clone();
-        let id = match attendee.id {
-            RefKey::Int(id) => id,
-            RefKey::String(_) => 0,
-        };
+        let id = crate::keys::host(&attendee.id).unwrap_or_else(crate::keys::placeholder_host);
         self.state(move |rsvp, _| rsvp.attendee_type(&kind).attendee_id(id))
     }
 

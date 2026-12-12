@@ -30,6 +30,7 @@ pub mod http;
 pub mod ics;
 pub mod input;
 pub mod json_ld;
+mod keys;
 pub mod lifecycle;
 mod listeners;
 mod manager;
@@ -54,6 +55,7 @@ pub use error::EventsError;
 pub use fake::{EventsFake, RecordedEventOperation};
 pub use hosts::{Attendee, Organizer};
 pub use ics::{Feeds, IcsCalendar};
+pub use keys::{EventId, HostKey, host_key_type, primary_key_type};
 pub use lifecycle::{DefaultEventLifecycle, EventLifecycle};
 pub use manager::{
     EventAttendees, EventHandle, EventHosts, EventInvitations, EventLabels, EventTiers, EventWaitlist, EventsManager,

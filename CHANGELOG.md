@@ -33,3 +33,10 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
 - Query strings read through query-builder's shared `parse_str` parser (`a.b` and `a b` keys
   read as `a_b`, an unclosed `[` makes no array), and integer keys must be canonical (`"5"`, never
   `"05"`, `"+5"` or `" 5"`).
+- UUID and ULID keys (`events.key_type`, `events.primary_key_type`): the `uuid-keys` / `ulid-keys`
+  features type every host column and forward to lifecycle's actor keys; the `uuid-ids` / `ulid-ids`
+  features type `events.id` and every `event_id` and forward to lifecycle's subject keys, tags and
+  sluggable. The boot stops when `EVENTS_KEY_TYPE` / `EVENTS_PRIMARY_KEY_TYPE` names another type, or
+  when an organizer tag scope meets two different key types.
+- The keyset walks of `events:sweep` and `events:repair` stop with an error instead of repeating a
+  page when the event keys don't move past the cursor (lower-case ULIDs written by PHP).

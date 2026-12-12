@@ -12,20 +12,23 @@ pub mod tags;
 pub mod tiers;
 pub mod venues;
 
+use crate::keys::EventId;
 use laravel::numeric::Decimal;
 use money_for_rust_laravel::{Money, MoneyColumns};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::TierRef;
 use crate::error::EventsError;
-use crate::hosts::int_key;
+use crate::hosts::host_key;
 use crate::models::AdmissionTier;
 
 /// The `{type, id}` columns of a reference.
-pub(crate) fn split(reference: Option<&ModelRef>) -> Result<(Option<String>, Option<i64>), EventsError> {
+pub(crate) fn split(
+    reference: Option<&ModelRef>,
+) -> Result<(Option<String>, Option<crate::keys::HostKey>), EventsError> {
     match reference {
         None => Ok((None, None)),
-        Some(reference) => Ok((Some(reference.kind.clone()), Some(int_key(reference)?))),
+        Some(reference) => Ok((Some(reference.kind.clone()), Some(host_key(reference)?))),
     }
 }
 
@@ -45,7 +48,7 @@ pub(crate) fn money_columns(
 }
 
 /// The ticket type of `event` a reference names (the PHP `TierLookup::resolve`).
-pub(crate) async fn tier_of(event: i64, tier: &TierRef, with_trashed: bool) -> Result<AdmissionTier, EventsError> {
+pub(crate) async fn tier_of(event: EventId, tier: &TierRef, with_trashed: bool) -> Result<AdmissionTier, EventsError> {
     let mut query = AdmissionTier::query().filter(AdmissionTier::event_id.eq(event));
     if !with_trashed {
         query = query.filter(AdmissionTier::live());

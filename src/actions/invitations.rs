@@ -1,6 +1,7 @@
 //! Invitations (the PHP `Actions/Invitations`, `SendDraftInvitationsAction` and
 //! `InvitationTokens`).
 
+use crate::keys::EventId;
 use package_toolkit_for_rust_laravel::config::Secret;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -10,7 +11,7 @@ use crate::data::RsvpRequest;
 use crate::enums::{EventPhase, InvitationStatus, RsvpResponse, RsvpStatus, Visibility};
 use crate::error::{EventsError, Message};
 use crate::events::{InvitationAccepted, InvitationDeclined, InvitationRevoked, InvitationSent};
-use crate::hosts::{Hosts, int_key};
+use crate::hosts::{Hosts, host_key};
 use crate::models::{Event, EventInvitation, Rsvp};
 use crate::seats::{self, RsvpDraft, SeatBook, SeatChange};
 use crate::{lifecycle, time};
@@ -69,7 +70,7 @@ impl SendInvitation {
         message: Option<&str>,
         actor: Option<&ModelRef>,
     ) -> Result<SentInvitation, EventsError> {
-        let invitee_id = int_key(invitee)?;
+        let invitee_id = host_key(invitee)?;
         let (invited_by_type, invited_by_id) = split(actor)?;
         if message.is_some_and(|message| message.chars().count() > MESSAGE_MAX) {
             return Err(EventsError::event_with(
@@ -137,7 +138,7 @@ impl SendInvitation {
 
 /// Issues fresh tokens for a draft's pending invitations once it is published, and sends them
 /// (the PHP `SendDraftInvitationsAction`).
-pub(crate) async fn send_drafts(event: i64) -> Result<usize, EventsError> {
+pub(crate) async fn send_drafts(event: EventId) -> Result<usize, EventsError> {
     seats::transaction(async move || {
         seats::lock_event(event, false).await?;
         let pending = EventInvitation::query()
@@ -182,7 +183,7 @@ impl RevokeInvitation {
         invitee: &ModelRef,
         actor: Option<&ModelRef>,
     ) -> Result<EventInvitation, EventsError> {
-        let invitee_id = int_key(invitee).map_err(|_| EventsError::invalid_invitation())?;
+        let invitee_id = host_key(invitee).map_err(|_| EventsError::invalid_invitation())?;
         let (id, invitee, actor) = (event.id, invitee.clone(), actor.cloned());
         seats::transaction(async move || {
             let mut book = SeatBook::open(id, false).await?;

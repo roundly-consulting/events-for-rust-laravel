@@ -64,7 +64,7 @@ fn status(rsvp: Option<&Rsvp>) -> &'static str {
 
 /// The stored RSVP of `attendee` on `event`.
 async fn stored(attendee: &ModelRef, event: &Event) -> Option<Rsvp> {
-    let id = attendee.int_key()?;
+    let id = crate::keys::host(&attendee.id)?;
     Rsvp::query()
         .filter(Rsvp::event_id.eq(event.id))
         .filter(Rsvp::attendee_type.eq(attendee.kind.clone()))

@@ -5,6 +5,7 @@
 //! [`EventsFake`] is installed, the operation is recorded once its transaction commits (right
 //! away outside one, never after a rollback). The fake runs the real code; it only remembers.
 
+use crate::keys::EventId;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -18,7 +19,7 @@ pub struct RecordedEventOperation {
     /// The operation.
     pub operation: Option<EventOperation>,
     /// The event it concerned.
-    pub event: Option<i64>,
+    pub event: Option<EventId>,
     /// Who acted.
     pub actor: Option<ModelRef>,
     /// The attendee, invitee, co-host or new organizer it concerned.
@@ -58,7 +59,7 @@ impl RecordedEventOperation {
 
     /// About the event `id`.
     #[must_use]
-    pub const fn event(mut self, id: i64) -> Self {
+    pub const fn event(mut self, id: EventId) -> Self {
         self.event = Some(id);
         self
     }
@@ -149,7 +150,7 @@ impl RecordedEventOperation {
 
     /// Whether it concerns the event `id` (`None` matches any).
     #[must_use]
-    pub fn concerns(&self, event: Option<i64>) -> bool {
+    pub fn concerns(&self, event: Option<EventId>) -> bool {
         event.is_none_or(|id| self.event == Some(id))
     }
 
@@ -244,7 +245,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_updated(&self, event: Option<i64>, keys: Option<&[&str]>) {
+    pub fn assert_updated(&self, event: Option<EventId>, keys: Option<&[&str]>) {
         self.assert_performed(EventOperation::Update, |record| {
             record.concerns(event)
                 && keys.is_none_or(|keys| keys.iter().all(|key| record.keys.iter().any(|given| given == key)))
@@ -257,7 +258,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_transitioned(&self, event: Option<i64>, name: Option<&str>) {
+    pub fn assert_transitioned(&self, event: Option<EventId>, name: Option<&str>) {
         self.assert_performed(EventOperation::Transition, |record| {
             record.concerns(event) && name.is_none_or(|name| record.transition.as_deref() == Some(name))
         });
@@ -269,7 +270,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_poster_changed(&self, event: Option<i64>, removed: Option<bool>) {
+    pub fn assert_poster_changed(&self, event: Option<EventId>, removed: Option<bool>) {
         self.assert_performed(EventOperation::SetPoster, |record| {
             record.concerns(event) && removed.is_none_or(|removed| record.removed == Some(removed))
         });
@@ -281,7 +282,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_categorized(&self, event: Option<i64>, category: Option<&str>) {
+    pub fn assert_categorized(&self, event: Option<EventId>, category: Option<&str>) {
         self.assert_performed(EventOperation::Categorize, |record| {
             record.concerns(event) && category.is_none_or(|category| record.tags.iter().any(|tag| tag == category))
         });
@@ -293,7 +294,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_labelled(&self, event: Option<i64>, labels: Option<&[&str]>) {
+    pub fn assert_labelled(&self, event: Option<EventId>, labels: Option<&[&str]>) {
         self.assert_any(&[EventOperation::AttachLabels, EventOperation::SyncLabels], |record| {
             record.concerns(event)
                 && labels.is_none_or(|labels| labels.iter().all(|label| record.tags.iter().any(|tag| tag == label)))
@@ -306,7 +307,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_unlabelled(&self, event: Option<i64>, labels: Option<&[&str]>) {
+    pub fn assert_unlabelled(&self, event: Option<EventId>, labels: Option<&[&str]>) {
         self.assert_performed(EventOperation::DetachLabels, |record| {
             record.concerns(event)
                 && labels.is_none_or(|labels| labels.iter().all(|label| record.tags.iter().any(|tag| tag == label)))
@@ -319,7 +320,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_rsvped(&self, event: Option<i64>, attendee: Option<&ModelRef>, status: Option<RsvpStatus>) {
+    pub fn assert_rsvped(&self, event: Option<EventId>, attendee: Option<&ModelRef>, status: Option<RsvpStatus>) {
         self.assert_performed(EventOperation::Rsvp, |record| {
             record.concerns(event)
                 && record.about(attendee)
@@ -345,7 +346,7 @@ impl EventsFake {
     ///
     /// When no promotion moved anyone.
     #[track_caller]
-    pub fn assert_promoted(&self, event: Option<i64>) {
+    pub fn assert_promoted(&self, event: Option<EventId>) {
         self.assert_performed(EventOperation::PromoteWaitlist, |record| {
             record.concerns(event) && record.changed
         });
@@ -367,7 +368,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_checked_in(&self, event: Option<i64>, attendee: Option<&ModelRef>) {
+    pub fn assert_checked_in(&self, event: Option<EventId>, attendee: Option<&ModelRef>) {
         self.assert_any(&[EventOperation::CheckIn, EventOperation::ManualCheckIn], |record| {
             record.changed && record.concerns(event) && record.about(attendee)
         });
@@ -379,7 +380,7 @@ impl EventsFake {
     ///
     /// When no undo found a check-in.
     #[track_caller]
-    pub fn assert_check_in_undone(&self, event: Option<i64>) {
+    pub fn assert_check_in_undone(&self, event: Option<EventId>) {
         self.assert_performed(EventOperation::UndoCheckIn, |record| {
             record.concerns(event) && record.changed
         });
@@ -401,7 +402,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_invitation_answered(&self, event: Option<i64>, response: Option<RsvpResponse>) {
+    pub fn assert_invitation_answered(&self, event: Option<EventId>, response: Option<RsvpResponse>) {
         self.assert_performed(EventOperation::RespondToInvitation, |record| {
             record.concerns(event) && response.is_none_or(|response| record.response == Some(response))
         });
@@ -478,7 +479,7 @@ macro_rules! event_assertions {
                 ///
                 /// When none matched.
                 #[track_caller]
-                pub fn $yes(&self, event: Option<i64>) {
+                pub fn $yes(&self, event: Option<EventId>) {
                     self.assert_performed(EventOperation::$operation, |record| record.concerns(event));
                 }
 
@@ -570,7 +571,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_co_host_added(&self, event: Option<i64>, host: Option<&ModelRef>) {
+    pub fn assert_co_host_added(&self, event: Option<EventId>, host: Option<&ModelRef>) {
         self.assert_performed(EventOperation::AddCoHost, |record| {
             record.changed && record.concerns(event) && record.about(host)
         });
@@ -592,7 +593,7 @@ impl EventsFake {
     ///
     /// When none matched.
     #[track_caller]
-    pub fn assert_co_host_removed(&self, event: Option<i64>, host: Option<&ModelRef>) {
+    pub fn assert_co_host_removed(&self, event: Option<EventId>, host: Option<&ModelRef>) {
         self.assert_performed(EventOperation::RemoveCoHost, |record| {
             record.changed && record.concerns(event) && record.about(host)
         });

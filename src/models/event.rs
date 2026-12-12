@@ -4,7 +4,7 @@ use laravel::model::{Changes, Draft, Faker, Hooks, IntoCreate, create, factory, 
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Value;
 use translatable_for_rust_laravel::{TranslatableApi, Translations};
 
@@ -24,7 +24,7 @@ use crate::time;
 #[model(hooks, table = "events", morph = "event")]
 pub struct Event {
     /// The key.
-    pub id: i64,
+    pub id: crate::keys::EventId,
     /// The public identifier: routes, feeds and the calendar `UID` use it.
     #[default]
     pub uuid: Uuid,
@@ -37,7 +37,7 @@ pub struct Event {
     /// The organizer's morph alias.
     pub organizer_type: String,
     /// The organizer's key.
-    pub organizer_id: i64,
+    pub organizer_id: crate::keys::HostKey,
     /// The venue.
     pub venue_id: Option<i64>,
     /// The join link, encrypted at rest.
@@ -189,13 +189,13 @@ impl Event {
     /// The event as a reference (`{type: "event", id}`).
     #[must_use]
     pub fn reference(&self) -> ModelRef {
-        ModelRef::new("event", RefKey::Int(self.id))
+        ModelRef::new("event", crate::keys::event_ref(&self.id))
     }
 
     /// The organizer as a reference.
     #[must_use]
     pub fn organizer(&self) -> ModelRef {
-        ModelRef::new(self.organizer_type.clone(), RefKey::Int(self.organizer_id))
+        ModelRef::new(self.organizer_type.clone(), crate::keys::host_ref(&self.organizer_id))
     }
 
     /// The title in the current locale through translatable's fallback chain.
@@ -339,7 +339,7 @@ impl EventFactory {
                 .unwrap_or_default(),
             description: Translations::from_pairs([("en", fake.paragraph())]).ok(),
             organizer_type: "user",
-            organizer_id: 0_i64,
+            organizer_id: crate::keys::placeholder_host(),
             venue_id: None::<i64>,
             visibility: Visibility::Public,
             attendance_mode: AttendanceMode::Offline,
@@ -353,10 +353,7 @@ impl EventFactory {
     #[must_use]
     pub fn organized_by(self, organizer: &ModelRef) -> Self {
         let kind = organizer.kind.clone();
-        let id = match organizer.id {
-            RefKey::Int(id) => id,
-            RefKey::String(_) => 0,
-        };
+        let id = crate::keys::host(&organizer.id).unwrap_or_else(crate::keys::placeholder_host);
         self.state(move |event, _| event.organizer_type(&kind).organizer_id(id))
     }
 
