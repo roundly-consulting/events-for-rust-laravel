@@ -422,7 +422,8 @@ pub fn when(instant: Timestamp, timezone: &str, all_day: bool, locale: &str) -> 
     }
     let abbreviation = zone.to_offset_info(instant).abbreviation().to_owned();
     if slovak {
-        return format!("{date} {}:{:02} {abbreviation}", local.hour(), local.minute());
+        // Carbon's Slovak `LT` is `HH:mm`.
+        return format!("{date} {:02}:{:02} {abbreviation}", local.hour(), local.minute());
     }
     let hour = match local.hour() % 12 {
         0 => 12,
@@ -659,4 +660,19 @@ async fn deliver(job: SendEventNoticeJob) -> Result<(), EventsError> {
     // A failed delivery fails the job, so the queue retries it (and reports the last failure),
     // as PHP's queued notification does.
     channel().await.deliver(&notice).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_slovak_time_has_two_digit_hours() {
+        // Carbon's Slovak `LT` is `HH:mm`.
+        let morning: Timestamp = "2027-02-10T08:00:00Z".parse().unwrap_or_default();
+        assert_eq!(
+            when(morning, "Europe/Bratislava", false, "sk"),
+            "10. februára 2027 09:00 CET"
+        );
+    }
 }
