@@ -1,7 +1,8 @@
 //! Small text helpers PHP has built in (`strip_tags`, `FILTER_VALIDATE_EMAIL`, `mb_strimwidth`).
 
 /// `value` without markup (PHP's `strip_tags`): a `<` that opens a tag, comment or
-/// processing instruction runs to the next `>`; a `<` before anything else stays.
+/// processing instruction runs to the next `>` outside a quoted attribute value; a `<` before
+/// anything else stays.
 #[must_use]
 pub fn strip_tags(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -12,9 +13,26 @@ pub fn strip_tags(value: &str) -> String {
                 .peek()
                 .is_some_and(|next| next.is_ascii_alphabetic() || matches!(next, '/' | '!' | '?'))
         {
+            // A comment runs to `-->`, whatever it holds (PHP's comment state).
+            let rest = chars.clone().take(3).collect::<String>();
+            if rest == "!--" {
+                let mut tail = String::new();
+                for inner in chars.by_ref() {
+                    tail.push(inner);
+                    if tail.len() > 3 && tail.ends_with("-->") {
+                        break;
+                    }
+                }
+                continue;
+            }
+            // As PHP's state machine: a `>` inside a quoted attribute value doesn't end the tag.
+            let mut quote = None;
             for inner in chars.by_ref() {
-                if inner == '>' {
-                    break;
+                match (quote, inner) {
+                    (None, '>') => break,
+                    (None, '"' | '\'') => quote = Some(inner),
+                    (Some(open), _) if inner == open => quote = None,
+                    _ => {}
                 }
             }
             continue;
@@ -78,6 +96,14 @@ mod tests {
     fn strips_tags_like_php() {
         assert_eq!(strip_tags("<p>Hi <b>there</b></p> a < b"), "Hi there a < b");
         assert_eq!(strip_tags("x<!-- c -->y"), "xy");
+    }
+
+    #[test]
+    fn a_quoted_bracket_does_not_end_the_tag() {
+        assert_eq!(strip_tags(r#"<a title="x>y">Tickets</a> here"#), "Tickets here");
+        assert_eq!(strip_tags("<a title='x>y'>Tickets</a> here"), "Tickets here");
+        assert_eq!(strip_tags(r#"<a title="it's">ok</a>"#), "ok");
+        assert_eq!(strip_tags("x<!-- it's > here -->y"), "xy");
     }
 
     #[test]

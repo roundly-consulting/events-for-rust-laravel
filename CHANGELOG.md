@@ -44,3 +44,4 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
 ### Fixed
 
 - An invitee of an organizer type (a team) can answer its invitation: it no longer fails with `invalid_invitation` (it isn't an account, so it answers without signing in).
+- Stripping markup from a description (calendar entries, structured data) no longer ends a tag at a `>` inside a quoted attribute value, or a comment at a `>` before `-->`, as PHP's `strip_tags`.
