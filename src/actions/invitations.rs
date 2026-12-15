@@ -254,11 +254,22 @@ impl RespondToInvitation {
         let (invitation, event) = by_token(token).await?;
         let invitee = invitation.invitee();
         let hosts = Hosts::current().await;
-        let loaded = hosts
-            .load_attendee(&invitee)
-            .await?
-            .ok_or_else(EventsError::invalid_invitation)?;
-        if loaded.signs_in() && !system && by != Some(&invitee) {
+        // PHP loads the invitee by its morph: an organizer type (a team) may be invited too, and
+        // as it isn't an account it answers without signing in. Only a missing row is invalid.
+        let signs_in = if hosts.is_attendee_type(&invitee.kind) {
+            hosts
+                .load_attendee(&invitee)
+                .await?
+                .ok_or_else(EventsError::invalid_invitation)?
+                .signs_in()
+        } else {
+            hosts
+                .load_organizer(&invitee)
+                .await?
+                .ok_or_else(EventsError::invalid_invitation)?;
+            false
+        };
+        if signs_in && !system && by != Some(&invitee) {
             return Err(EventsError::InvalidInvitation(Message::new("not_the_invitee")));
         }
         let (event_id, invitation_id, hash) = (event.id, invitation.id, invitation.token_hash.clone());

@@ -40,3 +40,7 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   when an organizer tag scope meets two different key types.
 - The keyset walks of `events:sweep` and `events:repair` stop with an error instead of repeating a
   page when the event keys don't move past the cursor (lower-case ULIDs written by PHP).
+
+### Fixed
+
+- An invitee of an organizer type (a team) can answer its invitation: it no longer fails with `invalid_invitation` (it isn't an account, so it answers without signing in).

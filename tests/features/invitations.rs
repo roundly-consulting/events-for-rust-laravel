@@ -140,3 +140,45 @@ async fn invitations_resend_on_publish_and_revoking_releases(app: Application) -
     assert_eq!(after, Some(RsvpStatus::NotGoing));
     Ok(())
 }
+
+// Chat review #1: a reference with the key spelled as text names the same host model.
+#[laravel::test(app = common::create)]
+async fn a_text_spelled_key_names_the_same_organizer(app: Application) -> laravel::Result<()> {
+    common::freeze(&app, None);
+    let ada = common::user("Ada").await?;
+    let spelled = events_for_rust_laravel::ModelRef::new(r(&ada).kind, ada.id.to_string());
+    let mut data = CreateEventData::new("Mixed", r(&ada), ScheduleInput::starting("2027-02-10 20:00"));
+    data.actor = Some(r(&ada));
+    let event = events().create(&data).await?;
+    events().of(&event).by(Some(&spelled)).publish().await?;
+    let rsvp = events()
+        .of(&event)
+        .rsvp(&r(&ada))
+        .by(Some(&spelled))
+        .going(None, 0, None)
+        .await?;
+    assert_eq!(rsvp.status, RsvpStatus::Going);
+    Ok(())
+}
+
+// Chat review #2: an organizer-type invitee (a team) answers its invitation without signing in.
+#[laravel::test(app = common::create)]
+async fn a_team_invitee_answers_its_invitation(app: Application) -> laravel::Result<()> {
+    common::freeze(&app, None);
+    let ada = common::user("Ada").await?;
+    let team = r(&common::team("Crew", &[&ada]).await?);
+    let event = private_event(&ada).await?;
+    let sent = events()
+        .of(&event)
+        .by(Some(&r(&ada)))
+        .invitations()
+        .send(&team, None)
+        .await?;
+    let rsvp = events()
+        .invitations()
+        .as_system()
+        .accept(sent.token.expose(), RsvpResponse::Going, None)
+        .await?;
+    assert_eq!(rsvp.status, RsvpStatus::Going);
+    Ok(())
+}
