@@ -81,18 +81,18 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
-geolocation-for-rust-laravel = { version = "0.1", path = "../geolocation-for-rust-laravel" }
-lifecycle-for-rust-laravel = { version = "0.1", path = "../lifecycle-for-rust-laravel" }
-media-library-for-rust-laravel = { version = "0.1", path = "../media-library-for-rust-laravel" }
-money-for-rust-laravel = { version = "0.1", path = "../money-for-rust-laravel" }
-qr-for-rust-laravel = { version = "0.1", path = "../qr-for-rust-laravel" }
-query-builder-for-rust-laravel = { version = "0.1", path = "../query-builder-for-rust-laravel" }
-sluggable-for-rust-laravel = { version = "0.1", path = "../sluggable-for-rust-laravel" }
-tags-for-rust-laravel = { version = "0.1", path = "../tags-for-rust-laravel" }
-translatable-for-rust-laravel = { version = "0.1", path = "../translatable-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+enums-for-rust-laravel = { version = "0.1" }
+crypto-for-rust-laravel = { version = "0.1" }
+geolocation-for-rust-laravel = { version = "0.1" }
+lifecycle-for-rust-laravel = { version = "0.1" }
+media-library-for-rust-laravel = { version = "0.1" }
+money-for-rust-laravel = { version = "0.1" }
+qr-for-rust-laravel = { version = "0.1" }
+query-builder-for-rust-laravel = { version = "0.1" }
+sluggable-for-rust-laravel = { version = "0.1" }
+tags-for-rust-laravel = { version = "0.1" }
+translatable-for-rust-laravel = { version = "0.1" }
 futures-util = "0.3"
 hex = "0.4"
 percent-encoding = "2"
@@ -107,7 +107,7 @@ url = "2"
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints.rust]
