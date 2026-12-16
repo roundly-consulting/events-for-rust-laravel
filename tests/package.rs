@@ -7,7 +7,7 @@ fn runtime_dependencies_follow_the_policy() {
     testing_for_rust_laravel::deps::assert_runtime_deps_allowed(
         DIR,
         // Named exceptions (D9/D10) through crypto (rsa) and media-library (image + its adler32).
-        &["async-trait", "rsa", "p384", "p521", "image", "simd-adler32"],
+        &["sha3", "async-trait", "rsa", "p384", "p521", "image", "simd-adler32"],
     );
 }
 
