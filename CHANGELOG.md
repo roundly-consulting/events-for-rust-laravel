@@ -43,6 +43,9 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
 
 ### Changed
 
+- Zone names from PHP's `ALL_WITH_BC` list resolve through the toolkit's `timezone::get_with_bc`:
+  a link the host's tz database lacks (`US/Eastern` on Ubuntu without `tzdata-legacy`) comes from the
+  IANA copy bundled into the binary instead of computing as UTC.
 - Laravel Rust 0.3.
 - ULID keys are the toolkit's `LowerUlid` (`HostKey` with `ulid-keys`, `EventId` with `ulid-ids`):
   bound, stored, printed and serialized lower case like PHP's `HasUlids`, so both twins share the

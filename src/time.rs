@@ -67,10 +67,13 @@ pub fn iso_in(instant: Timestamp, zone: &str) -> String {
     zoned.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
-/// The zone of an IANA name, or UTC.
+/// The zone of an IANA name, or UTC. A name of PHP's `ALL_WITH_BC` list resolves on every host
+/// (a link the host's tz database lacks comes from the bundled IANA copy), never as UTC.
 #[must_use]
 pub fn zone(name: &str) -> TimeZone {
-    TimeZone::get(name).unwrap_or(TimeZone::UTC)
+    package_toolkit_for_rust_laravel::timezone::get_with_bc(name)
+        .or_else(|| TimeZone::get(name).ok())
+        .unwrap_or(TimeZone::UTC)
 }
 
 /// Whether `name` is an IANA timezone (the PHP `Timezones::isValid`): a name of PHP's
