@@ -157,7 +157,7 @@ fn assert_event_id(id: EventId) {
     let text = id.to_string();
     match primary_key_type() {
         "uuid" => assert_eq!((text.len(), text.to_lowercase()), (36, text.clone()), "{text}"),
-        "ulid" => assert_eq!((text.len(), text.to_uppercase()), (26, text.clone()), "{text}"),
+        "ulid" => assert_eq!((text.len(), text.to_lowercase()), (26, text.clone()), "{text}"),
         _ => assert!(text.parse::<i64>().is_ok_and(|id| id > 0), "{text}"),
     }
 }
@@ -191,6 +191,25 @@ async fn the_api_runs_on_the_build_key_types(app: Application) -> laravel::Resul
     let event = Box::pin(concert(&ada)).await?;
     assert_event_id(event.id);
     assert_eq!(event.organizer(), r(&ada));
+    // ULID keys are stored lower case, as PHP's `HasUlids` writes them.
+    let stored = |column: &'static str| async move {
+        laravel::db::table("events")
+            .select([column])
+            .pluck::<String>(column)
+            .await
+    };
+    for (column, ulid) in [
+        ("id", primary_key_type() == "ulid"),
+        ("organizer_id", host_key_type() == "ulid"),
+    ] {
+        if ulid {
+            let keys = stored(column).await?;
+            assert!(
+                keys.iter().all(|key| key.len() == 26 && *key == key.to_lowercase()),
+                "{column}: {keys:?}"
+            );
+        }
+    }
     assert_eq!(events().of(&event).phase()?, EventPhase::Scheduled);
     assert_eq!(Event::find(event.id).await?.map(|row| row.uuid), Some(event.uuid));
     let owned = events().venues().owned_by(&r(&ada)).await?;
@@ -341,45 +360,42 @@ async fn an_organizer_tag_scope_needs_one_key_type() {
     }
 }
 
-/// Re-keys `event` in lower case, as PHP's `HasUlids` stores it.
 #[cfg(feature = "ulid-ids")]
 use events_for_rust_laravel::data::SweepOptions;
-#[cfg(feature = "ulid-ids")]
-use laravel::db::{self, col, values};
 
 #[cfg(feature = "ulid-ids")]
-async fn lower(event: &Event) -> laravel::Result<()> {
-    db::table("events")
-        .filter(col("id").eq(event.id))
-        .update(values! { id: event.id.to_string().to_ascii_lowercase() })
-        .await?;
-    Ok(())
+fn keyed_with_reminders() -> Application {
+    configure(
+        host_key_type(),
+        primary_key_type(),
+        &[("EVENTS_REMINDERS_OFFSETS", "P1D")],
+    )
+    .create()
 }
 
+/// ULID keys are stored lower case, as PHP's `HasUlids` writes them, so a keyset walk's cursor
+/// (bound lower case) moves past every page. The "did not move past" guard stays for a table an
+/// older build filled with upper-case keys; `keys::advanced` pins it.
 #[cfg(feature = "ulid-ids")]
-#[laravel::test(app = keyed)]
-async fn a_walk_over_lower_case_ulids_stops_instead_of_repeating(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = keyed_with_reminders)]
+async fn a_walk_over_lower_case_ulids_visits_every_event(app: Application) -> laravel::Result<()> {
     app.travel_to("2027-01-01T12:00:00Z".parse::<Timestamp>()?);
     let ada = member("Ada").await?;
-    for _ in 0..2 {
-        lower(&Box::pin(concert(&ada)).await?).await?;
+    for _ in 0..3 {
+        assert_event_id(Box::pin(concert(&ada)).await?.id);
     }
-    // The reminder walk of a sweep pages every upcoming event by its key.
-    app.travel_to("2027-01-20T12:00:00Z".parse::<Timestamp>()?);
+    // The reminder walk of a sweep pages every upcoming event by its key, one per page; each
+    // event's day-before reminder is due.
+    app.travel_to("2027-02-09T19:30:00Z".parse::<Timestamp>()?);
     let manager = events();
     let walk = manager.sweep(SweepOptions {
         chunk: 1,
         ..SweepOptions::default()
     });
     let walked = tokio::time::timeout(std::time::Duration::from_secs(30), walk).await;
-    // It never repeats a page forever. SQLite compares text byte by byte, so the cursor can't move
-    // and the walk stops with an error; PostgreSQL's default (`en_US`) collation orders the cases
-    // together, so the walk moves on and finishes.
-    let on_sqlite = std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite");
-    match walked {
-        Ok(Err(error)) => assert!(error.to_string().contains("did not move past"), "{error}"),
-        Ok(Ok(_)) if !on_sqlite => {}
-        other => panic!("the walk must stop with an error, got {other:?}"),
-    }
+    let Ok(Ok(swept)) = walked else {
+        panic!("the walk must finish, got {walked:?}");
+    };
+    assert_eq!(swept.reminders, 3, "{swept:?}");
     Ok(())
 }

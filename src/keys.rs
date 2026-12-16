@@ -25,9 +25,10 @@ compile_error!("enable one of the `ulid-ids` and `uuid-ids` features, not both")
 /// UUID with the `ulid-keys` / `uuid-keys` feature (`EVENTS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// A host model's key (the `ulid-keys` feature).
+/// A host model's key (the `ulid-keys` feature): bound, printed and serialized lower case, as
+/// PHP's `HasUlids` stores it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// A host model's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -36,9 +37,10 @@ pub type HostKey = laravel::str::Uuid;
 /// version 7 UUID with the `ulid-ids` / `uuid-ids` feature (`EVENTS_PRIMARY_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-ids", feature = "uuid-ids")))]
 pub type EventId = i64;
-/// An event's key (the `ulid-ids` feature).
+/// An event's key (the `ulid-ids` feature): bound, printed and serialized lower case, as PHP's
+/// `HasUlids` stores it.
 #[cfg(feature = "ulid-ids")]
-pub type EventId = laravel::str::Ulid;
+pub type EventId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// An event's key (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type EventId = laravel::str::Uuid;
@@ -80,8 +82,7 @@ pub(crate) const fn described(key_type: &str) -> &'static str {
 
 /// `key` in its canonical spelling only, so one row never answers to many: an integer as `5` or
 /// `"5"` (never `"05"`, `"+5"` or `" 5"`), a UUID lowercase and hyphenated, a ULID in one case
-/// (PHP's models mint lower-case ULIDs, `Str::ulid()` prints upper case; `Str::isUlid` takes
-/// both).
+/// (read either way, as PHP's `Str::isUlid` does; stored and printed lower case like `HasUlids`).
 fn parse<K: std::str::FromStr + ToString>(key: &RefKey, key_type: &str) -> Option<K> {
     let text = match key {
         _ if key_type == "bigint" => key.as_int()?.to_string(),
@@ -137,9 +138,9 @@ pub(crate) fn event_ref(id: &EventId) -> RefKey {
 }
 
 /// Fails when a keyset page holds a key at or before the walk's cursor `after`: the next page
-/// would repeat this one forever. Laravel Rust binds a ULID upper case while PHP's `HasUlids`
-/// stores it lower case, and a lower-case key compares greater than every upper-case bound, so a
-/// cursor over PHP-written rows never moves.
+/// would repeat this one forever. ULID keys bind lower case, as PHP's `HasUlids` stores them; a
+/// table that still holds upper-case keys (written by an older build) sorts them below every
+/// lower-case cursor, so the walk skips them, and a mixed table can stall it.
 pub(crate) fn advanced<'a, K: PartialOrd + std::fmt::Display + 'a>(
     table: &str,
     after: Option<&K>,
@@ -147,7 +148,7 @@ pub(crate) fn advanced<'a, K: PartialOrd + std::fmt::Display + 'a>(
 ) -> Result<(), crate::EventsError> {
     match after {
         Some(after) if page.into_iter().any(|key| key <= after) => Err(crate::EventsError::usage(format!(
-            "Paging [{table}] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+            "Paging [{table}] stopped: the keys did not move past [{after}]. ULID keys must be stored lower case."
         ))),
         _ => Ok(()),
     }
@@ -161,7 +162,7 @@ pub(crate) fn placeholder_host() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        HostKey::generate()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -244,9 +245,9 @@ mod tests {
     #[cfg(feature = "ulid-keys")]
     #[test]
     fn ulid_host_keys_take_one_case() {
-        let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
+        let spelled = "01hzy3m5q8v2n4k6r9t0w1x2y3";
         assert_eq!(host_text(spelled).map(|id| id.to_string()).as_deref(), Some(spelled));
-        assert_eq!(host_text(&spelled.to_lowercase()), host_text(spelled));
+        assert_eq!(host_text(&spelled.to_uppercase()), host_text(spelled));
         assert_eq!(host_text("01HZY3M5Q8V2N4K6R9T0w1x2y3"), None);
         assert_eq!(host(&RefKey::Int(5)), None);
         assert_ne!(placeholder_host(), placeholder_host());
@@ -264,13 +265,14 @@ mod tests {
     #[cfg(any(feature = "ulid-ids", feature = "uuid-ids"))]
     #[test]
     fn string_event_keys_round_trip() {
-        let id: EventId = if cfg!(feature = "ulid-ids") {
-            "01HZY3M5Q8V2N4K6R9T0W1X2Y3".parse().ok()
+        let spelled = if cfg!(feature = "ulid-ids") {
+            "01hzy3m5q8v2n4k6r9t0w1x2y3"
         } else {
-            "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192".parse().ok()
-        }
-        .unwrap_or_default();
-        assert_eq!(event(&event_ref(&id)), Some(id));
+            "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192"
+        };
+        let id: Option<EventId> = spelled.parse().ok();
+        assert_eq!(id.map(|id| id.to_string()).as_deref(), Some(spelled));
+        assert_eq!(id.and_then(|id| event(&event_ref(&id))), id);
         assert_eq!(event(&RefKey::Int(5)), None);
     }
 

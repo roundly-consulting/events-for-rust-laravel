@@ -273,12 +273,6 @@ impl From<ConfigError> for EventsError {
     }
 }
 
-impl From<laravel::db::sqlx::Error> for EventsError {
-    fn from(error: laravel::db::sqlx::Error) -> Self {
-        Self::Framework(laravel::Error::from(error))
-    }
-}
-
 impl EventsError {
     /// The error as it is, when a framework error wraps one.
     #[must_use]

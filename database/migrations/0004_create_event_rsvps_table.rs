@@ -2,10 +2,10 @@
 //! order, a payment hold, the encrypted check-in code with its lookup hash, and who checked in,
 //! added or removed the attendee.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 use money_for_rust_laravel::{MoneyBlueprint, MoneyConfig};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_rsvps", |table| {
             table.id();

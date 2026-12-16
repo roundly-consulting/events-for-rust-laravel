@@ -2,9 +2,9 @@
 //! slug, a postal address, coordinates (indexed for the bounding-box pre-filter), a timezone,
 //! a capacity and when it was geocoded.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_venues", |table| {
             table.id();

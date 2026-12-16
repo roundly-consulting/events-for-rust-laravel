@@ -1,8 +1,8 @@
 //! One row per reminder sent: the claim that keeps a reminder from going out twice.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_reminder_deliveries", |table| {
             table.id();

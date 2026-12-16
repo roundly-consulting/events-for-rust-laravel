@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::AssertSqlSafe;
 use laravel::db::{Builder, Condition, col};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use query_builder_for_rust_laravel::{

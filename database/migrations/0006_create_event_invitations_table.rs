@@ -1,9 +1,9 @@
 //! The invitations of an event: one per invitee, with a hashed bearer token for people without
 //! an account.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_invitations", |table| {
             table.id();

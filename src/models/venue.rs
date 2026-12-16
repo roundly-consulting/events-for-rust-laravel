@@ -203,6 +203,10 @@ pub(crate) fn decimal(value: f64) -> Option<Decimal> {
     format!("{value:.7}").parse().ok()
 }
 
+impl package_toolkit_for_rust_laravel::database::SoftDeletable for Venue {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
+
 impl sluggable_for_rust_laravel::Sluggable for Venue {
     fn slug_options() -> sluggable_for_rust_laravel::SlugOptions<Self> {
         use sluggable_for_rust_laravel::{SlugDefinition, SlugOptions, UpdatePolicy};

@@ -698,7 +698,7 @@ async fn a_radius_holding_more_venues_than_the_driver_binds_still_answers(app: A
          select {name}, 'hall-' || i, 48.14, 17.10, 'UTC' from n"
     );
     laravel::db::default_connection()?
-        .query(laravel::db::sqlx::AssertSqlSafe(sql))
+        .query(laravel::db::AssertSqlSafe(sql))
         .statement()
         .await?;
     let (status, body) = call(&app, None, "GET", "/api/events?filter[near]=48.14,17.10,1", Value::Null).await;

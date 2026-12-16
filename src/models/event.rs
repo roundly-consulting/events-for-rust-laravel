@@ -498,9 +498,11 @@ fn start_in_two_weeks() -> Timestamp {
         .map_or(now, |zoned| zoned.timestamp())
 }
 
-impl lifecycle_for_rust_laravel::LifecycleSubject for Event {
+impl package_toolkit_for_rust_laravel::database::SoftDeletable for Event {
     const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
 
+impl lifecycle_for_rust_laravel::LifecycleSubject for Event {
     fn lifecycles(lifecycles: &mut lifecycle_for_rust_laravel::Lifecycles) {
         lifecycles.attach("status", &crate::lifecycle::InstalledLifecycle);
     }

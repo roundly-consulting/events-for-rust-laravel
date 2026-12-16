@@ -1891,10 +1891,7 @@ async fn invitations_decline<U: ApiUser>(request: Request) -> laravel::Result<Re
             let call = Call::new::<U>(&request).await?;
             let input = validate(&request, invitation_response_rules)?;
             let token = input.text("token").unwrap_or_default();
-            let invitation = crate::events()
-                .invitations()
-                .decline(&token, call.user.as_ref())
-                .await?;
+            let invitation = Box::pin(crate::events().invitations().decline(&token, call.user.as_ref())).await?;
             Ok(data(200, json!({ "status": invitation.status.as_str() })))
         }
         .await,

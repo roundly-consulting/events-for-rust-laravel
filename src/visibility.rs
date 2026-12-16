@@ -389,7 +389,7 @@ pub(crate) fn at_venues(venues: &[i64]) -> Condition {
         list.push_str(&id.to_string());
     }
     let sql = format!("events.venue_id in ({list})");
-    Condition::from(laravel::db::raw!(laravel::db::sqlx::AssertSqlSafe(sql)))
+    Condition::from(laravel::db::raw!(laravel::db::AssertSqlSafe(sql)))
 }
 
 /// The great-circle distance in km (the PHP `DistanceExpression`, earth radius 6371 km).

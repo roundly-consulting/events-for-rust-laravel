@@ -3,11 +3,11 @@
 //! RSVP settings and the seat counters. One unique index per supported locale binds a slug,
 //! trashed events included; a later locale's index comes from `sluggable:indexes`.
 
-use laravel::db::AnyTransaction;
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::Transaction;
+use laravel::db::AssertSqlSafe;
 use sluggable_for_rust_laravel::{Engine, SlugIndexSpec, SlugStorage, plan};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("events", |table| {
             // `EVENTS_PRIMARY_KEY_TYPE`: the `uuid-ids` / `ulid-ids` feature picks the key.

@@ -1,10 +1,10 @@
 //! The ticket types (admission tiers) of an event: a key, a translated name, an optional price,
 //! a capacity with its seat counter, a sale window, party limits and an order.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 use money_for_rust_laravel::{MoneyBlueprint, MoneyConfig};
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("event_admission_tiers", |table| {
             table.id();

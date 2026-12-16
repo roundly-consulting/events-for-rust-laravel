@@ -39,7 +39,16 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   sluggable. The boot stops when `EVENTS_KEY_TYPE` / `EVENTS_PRIMARY_KEY_TYPE` names another type, or
   when an organizer tag scope meets two different key types.
 - The keyset walks of `events:sweep` and `events:repair` stop with an error instead of repeating a
-  page when the event keys don't move past the cursor (lower-case ULIDs written by PHP).
+  page when the event keys don't move past the cursor (a table that mixes ULID cases).
+
+### Changed
+
+- Laravel Rust 0.3.
+- ULID keys are the toolkit's `LowerUlid` (`HostKey` with `ulid-keys`, `EventId` with `ulid-ids`):
+  bound, stored, printed and serialized lower case like PHP's `HasUlids`, so both twins share the
+  tables and the keyset walks page through PHP-written keys. References still read either case
+  (mixed refused). Breaking for hosts that named `laravel::str::Ulid`; rows an older build wrote upper
+  case need a one-time `lower(...)`.
 
 ### Fixed
 
