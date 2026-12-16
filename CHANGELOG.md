@@ -49,6 +49,13 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   tables and the keyset walks page through PHP-written keys. References still read either case
   (mixed refused). Breaking for hosts that named `laravel::str::Ulid`; rows an older build wrote upper
   case need a one-time `lower(...)`.
+- `Organizer` and `Attendee` require the toolkit's `SoftDeletable` (re-exported): a host declares its
+  soft-delete column once (`impl SoftDeletable for Team {}` when it has none). A trashed host is hidden
+  where PHP's `morphTo` hides it: no calendar `ORGANIZER` or JSON-LD organizer, no management of its
+  events, no notices or reminders, no invitation answers, `null` in API resources, an unknown alias in
+  API input. A registered organizer whose row is gone or trashed no longer manages its events, and a
+  venue whose owner is trashed is managed as a shared one. A trashed attendee keeps its seat: its
+  ticket still checks in and `events:repair --orphans` leaves its RSVPs. Breaking for hosts.
 
 ### Fixed
 

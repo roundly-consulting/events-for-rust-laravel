@@ -42,10 +42,11 @@ async fn write(
     by: Option<&ModelRef>,
     code_hash: Option<&str>,
 ) -> Result<CheckInResult, EventsError> {
-    // An attendee whose row is gone isn't let in (the PHP `CheckInWriter::attendee`).
+    // An attendee whose row is gone isn't let in; a soft-deleted one keeps its seat and is (the
+    // PHP `CheckInWriter::attendee`).
     if crate::hosts::Hosts::current()
         .await
-        .load_attendee(&rsvp.attendee())
+        .load_attendee_with_trashed(&rsvp.attendee())
         .await?
         .is_none()
     {

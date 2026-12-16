@@ -53,6 +53,7 @@ pub struct Member {
     pub updated_at: Option<Timestamp>,
 }
 
+impl package_toolkit_for_rust_laravel::database::SoftDeletable for Member {}
 impl Organizer for Member {}
 impl Attendee for Member {}
 

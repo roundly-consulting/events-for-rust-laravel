@@ -10,6 +10,10 @@
 //!     .organizer::<Team>("team")
 //!     .attendee::<User>("user")
 //! ```
+//!
+//! Every host type is [`SoftDeletable`]: a trashed organizer or attendee is hidden where PHP's
+//! `morphTo` hides it (calendars, structured data, notices, invitations, the JSON API), and kept
+//! where PHP reads past the scope (check-in, the orphan repair).
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -18,6 +22,7 @@ use std::sync::Arc;
 
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::async_trait;
+use package_toolkit_for_rust_laravel::database::{SoftDeletable, query, query_without_trashed};
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde::Serialize;
 
@@ -26,7 +31,10 @@ use crate::keys::{self, HostKey};
 
 /// A host model that organizes or co-hosts events: a user, a team, an organization (the PHP
 /// `Organizer` contract with the `OrganizesEvents` defaults).
-pub trait Organizer: Model<Key = HostKey> + Serialize {
+///
+/// A host says whether it soft-deletes once, on [`SoftDeletable`] (`impl SoftDeletable for Team {}`
+/// when it doesn't).
+pub trait Organizer: Model<Key = HostKey> + Serialize + SoftDeletable {
     /// The name calendars and structured data show (the `name` column, else the key).
     fn event_organizer_name(&self) -> String {
         column_text(self, "name").unwrap_or_else(|| Self::META.key.get(self).to_string())
@@ -62,8 +70,9 @@ pub trait Organizer: Model<Key = HostKey> + Serialize {
 }
 
 /// A host model that attends events (the PHP `AttendsEvents` trait): its deletion releases its
-/// RSVPs and its notices go to its mail address.
-pub trait Attendee: Model<Key = HostKey> + Serialize {
+/// RSVPs and its notices go to its mail address. A soft-deleted one keeps its RSVPs and still
+/// checks in, but gets no notices; declare the column on [`SoftDeletable`].
+pub trait Attendee: Model<Key = HostKey> + Serialize + SoftDeletable {
     /// The name on guest lists (the `name` column).
     fn event_attendee_name(&self) -> Option<String> {
         column_text(self, "name")
@@ -114,14 +123,14 @@ pub(crate) trait LoadedAttendee: Send + Sync {
 #[async_trait]
 pub(crate) trait OrganizerType: Send + Sync {
     fn morph(&self) -> &'static str;
-    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>>;
+    async fn find(&self, id: HostKey, with_trashed: bool) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>>;
     async fn managing(&self, user: &ModelRef) -> laravel::Result<Vec<HostKey>>;
 }
 
 #[async_trait]
 pub(crate) trait AttendeeType: Send + Sync {
     fn morph(&self) -> &'static str;
-    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedAttendee>>>;
+    async fn find(&self, id: HostKey, with_trashed: bool) -> laravel::Result<Option<Box<dyn LoadedAttendee>>>;
 }
 
 struct OrganizerOf<M>(PhantomData<fn() -> M>);
@@ -168,8 +177,13 @@ impl<M: Organizer> OrganizerType for OrganizerOf<M> {
         M::META.morph
     }
 
-    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
-        Ok(package_toolkit_for_rust_laravel::database::query::<M>()
+    async fn find(&self, id: HostKey, with_trashed: bool) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
+        let rows = if with_trashed {
+            query::<M>()
+        } else {
+            query_without_trashed::<M>()
+        };
+        Ok(rows
             .find(id)
             .await?
             .map(|row| Box::new(OrganizerRow(row)) as Box<dyn LoadedOrganizer>))
@@ -186,8 +200,13 @@ impl<M: Attendee> AttendeeType for AttendeeOf<M> {
         M::META.morph
     }
 
-    async fn find(&self, id: HostKey) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
-        Ok(package_toolkit_for_rust_laravel::database::query::<M>()
+    async fn find(&self, id: HostKey, with_trashed: bool) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
+        let rows = if with_trashed {
+            query::<M>()
+        } else {
+            query_without_trashed::<M>()
+        };
+        Ok(rows
             .find(id)
             .await?
             .map(|row| Box::new(AttendeeRow(row)) as Box<dyn LoadedAttendee>))
@@ -249,23 +268,57 @@ impl Hosts {
         self.organizer_type(&reference.kind).is_some()
     }
 
-    /// The organizer `reference`, loaded.
+    /// The organizer `reference`, loaded; `None` when it is trashed (PHP's `morphTo`).
     pub(crate) async fn load_organizer(
         &self,
         reference: &ModelRef,
     ) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
+        self.find_organizer(reference, false).await
+    }
+
+    /// The organizer `reference`, loaded, a trashed one included: a model the caller hands over
+    /// (PHP passes the instance, whatever its state).
+    pub(crate) async fn load_organizer_with_trashed(
+        &self,
+        reference: &ModelRef,
+    ) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
+        self.find_organizer(reference, true).await
+    }
+
+    async fn find_organizer(
+        &self,
+        reference: &ModelRef,
+        with_trashed: bool,
+    ) -> laravel::Result<Option<Box<dyn LoadedOrganizer>>> {
         let (Some(kind), Some(id)) = (self.organizer_type(&reference.kind), keys::host(&reference.id)) else {
             return Ok(None);
         };
-        kind.find(id).await
+        kind.find(id, with_trashed).await
     }
 
-    /// The attendee `reference`, loaded.
+    /// The attendee `reference`, loaded; `None` when it is trashed (PHP's `morphTo`).
     pub(crate) async fn load_attendee(&self, reference: &ModelRef) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
+        self.find_attendee(reference, false).await
+    }
+
+    /// The attendee `reference`, loaded, a trashed one included (PHP's `CheckInWriter::attendee`
+    /// and the orphan repair's unscoped `whereNotExists`).
+    pub(crate) async fn load_attendee_with_trashed(
+        &self,
+        reference: &ModelRef,
+    ) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
+        self.find_attendee(reference, true).await
+    }
+
+    async fn find_attendee(
+        &self,
+        reference: &ModelRef,
+        with_trashed: bool,
+    ) -> laravel::Result<Option<Box<dyn LoadedAttendee>>> {
         let (Some(kind), Some(id)) = (self.attendee_type(&reference.kind), keys::host(&reference.id)) else {
             return Ok(None);
         };
-        kind.find(id).await
+        kind.find(id, with_trashed).await
     }
 
     /// Whether `morph` is a registered attendee type.

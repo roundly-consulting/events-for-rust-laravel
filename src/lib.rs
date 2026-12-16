@@ -64,6 +64,8 @@ pub use manager::{
 pub use notices::{DeliversEventNotices, EventNotice, MailNotices};
 /// For hosts implementing the package's contracts (`Organizer`, `Attendee`, `EventsGate`, …).
 pub use package_toolkit_for_rust_laravel::async_trait;
+/// The soft-delete declaration every `Organizer` and `Attendee` makes (`impl SoftDeletable for Team {}`).
+pub use package_toolkit_for_rust_laravel::database::SoftDeletable;
 /// Host references, as the API takes them, and their swappable JSON rendering.
 pub use package_toolkit_for_rust_laravel::reference::{DefaultReference, ModelRef, RefKey, RenderReference};
 pub use payments::{CollectsAdmissionPayment, NoPaymentCollector, RequestAdmissionPaymentJob};

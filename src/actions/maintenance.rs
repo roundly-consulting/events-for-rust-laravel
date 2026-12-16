@@ -273,7 +273,8 @@ async fn orphans(dry_run: bool) -> Result<u64, EventsError> {
         }
         let attendee =
             package_toolkit_for_rust_laravel::reference::ModelRef::new(kind.clone(), crate::keys::host_ref(&id));
-        if hosts.load_attendee(&attendee).await?.is_some() {
+        // A soft-deleted attendee keeps its RSVPs: only a row that is gone is an orphan.
+        if hosts.load_attendee_with_trashed(&attendee).await?.is_some() {
             continue;
         }
         released += if dry_run {

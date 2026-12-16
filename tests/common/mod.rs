@@ -18,6 +18,7 @@ use laravel::time::Timestamp;
 use lifecycle_for_rust_laravel::LifecycleServiceProvider;
 use media_library_for_rust_laravel::MediaLibraryServiceProvider;
 use money_for_rust_laravel::MoneyServiceProvider;
+use package_toolkit_for_rust_laravel::database::SoftDeletable;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 use qr_for_rust_laravel::QrServiceProvider;
 use query_builder_for_rust_laravel::QueryBuilderServiceProvider;
@@ -46,6 +47,12 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
+}
+
+// Users soft-delete, as the PHP fixture (`SoftDeletes`).
+impl SoftDeletable for User {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
 }
 
 // The PHP fixture's optional `eventOrganizerEmail()`: the calendar ORGANIZER line's address.
@@ -63,6 +70,8 @@ pub struct Team {
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
+
+impl SoftDeletable for Team {}
 
 impl Organizer for Team {
     fn event_organizer_url(&self) -> Option<String> {
@@ -96,6 +105,8 @@ pub struct Guest {
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
+
+impl SoftDeletable for Guest {}
 
 impl Attendee for Guest {
     fn event_attendee_signs_in(&self) -> bool {

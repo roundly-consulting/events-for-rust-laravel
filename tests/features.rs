@@ -53,6 +53,8 @@ mod payments;
 mod rsvps;
 #[path = "features/tiers.rs"]
 mod tiers;
+#[path = "features/trashed_hosts.rs"]
+mod trashed_hosts;
 #[path = "features/urls.rs"]
 mod urls;
 #[path = "features/venues.rs"]

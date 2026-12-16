@@ -73,11 +73,25 @@ pub async fn is_admin(user: Option<&ModelRef>) -> bool {
     holds(EventsConfig::ability(&config.ability_admin), user).await
 }
 
-/// Whether `organizer` lets `user` manage its events.
+/// Whether `organizer`, a model the caller names, lets `user` manage its events (the PHP
+/// `modelAllows` of a given instance, trashed or not).
 pub(crate) async fn model_allows(organizer: &ModelRef, user: &ModelRef) -> Result<bool, EventsError> {
+    let hosts = Hosts::current().await;
+    match hosts.load_organizer_with_trashed(organizer).await? {
+        Some(loaded) => Ok(loaded.allows(user).await?),
+        None => Ok(normalized(organizer) == normalized(user)),
+    }
+}
+
+/// Whether the organizer a row points at (an event's organizer, a co-host, a venue's owner) lets
+/// `user` manage: PHP loads it through `morphTo`, so a registered organizer whose row is gone or
+/// trashed allows no one (`modelAllows(null)`); an unregistered type is the user itself
+/// (`$organizer->is($user)`).
+pub(crate) async fn related_allows(organizer: &ModelRef, user: &ModelRef) -> Result<bool, EventsError> {
     let hosts = Hosts::current().await;
     match hosts.load_organizer(organizer).await? {
         Some(loaded) => Ok(loaded.allows(user).await?),
+        None if hosts.is_organizer(organizer) => Ok(false),
         None => Ok(normalized(organizer) == normalized(user)),
     }
 }
@@ -91,7 +105,7 @@ pub async fn organizer_allows(event: &Event, user: Option<&ModelRef>) -> Result<
     let Some(user) = user else {
         return Ok(false);
     };
-    Ok(is_admin(Some(user)).await || model_allows(&event.organizer(), user).await?)
+    Ok(is_admin(Some(user)).await || related_allows(&event.organizer(), user).await?)
 }
 
 /// Whether `user` manages `event`: an admin, its organizer's manager or a co-host's (the PHP
@@ -108,7 +122,7 @@ pub async fn manages(event: &Event, user: Option<&ModelRef>) -> Result<bool, Eve
         .get()
         .await?;
     for host in hosts {
-        if model_allows(&host.host(), user).await? {
+        if related_allows(&host.host(), user).await? {
             return Ok(true);
         }
     }
@@ -309,9 +323,14 @@ pub async fn venue_policy(ability: &str, user: Option<&ModelRef>, venue: Option<
             if is_admin(Some(user)).await {
                 return Ok(true);
             }
+            // PHP's `$venue->owner` is `null` for an owner row that is gone or trashed: the venue
+            // is managed as a shared one then.
+            let hosts = Hosts::current().await;
             match venue.owner() {
-                None => manage_shared(Some(user)).await,
-                Some(owner) => model_allows(&owner, user).await,
+                Some(owner) if !hosts.is_organizer(&owner) || hosts.load_organizer(&owner).await?.is_some() => {
+                    related_allows(&owner, user).await
+                }
+                _ => manage_shared(Some(user)).await,
             }
         }
         _ => Ok(false),
