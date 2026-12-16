@@ -73,14 +73,13 @@ pub fn zone(name: &str) -> TimeZone {
     TimeZone::get(name).unwrap_or(TimeZone::UTC)
 }
 
-/// Whether `name` is an IANA timezone (the PHP `Timezones::isValid`: a name of the tz database
-/// in its exact spelling, never an offset).
+/// Whether `name` is an IANA timezone (the PHP `Timezones::isValid`): a name of PHP's
+/// `DateTimeZone::listIdentifiers(ALL_WITH_BC)`, backward-compatible links such as `Europe/Kiev`
+/// included, in its exact spelling, never an offset. It reads PHP's list, not the host's time zone
+/// database, which may lack the links or hold extra files.
 #[must_use]
 pub fn is_valid_zone(name: &str) -> bool {
-    if name.is_empty() || name.trim() != name {
-        return false;
-    }
-    TimeZone::get(name).is_ok_and(|tz| tz.iana_name() == Some(name))
+    package_toolkit_for_rust_laravel::timezone::is_valid_with_bc(name)
 }
 
 /// The local calendar date of `instant` in `zone` as `Y-m-d`.

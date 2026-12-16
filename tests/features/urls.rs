@@ -64,6 +64,21 @@ fn the_time_helpers_follow_php() {
     assert_eq!(time::zulu(instant), "2027-03-28T00:30:00Z");
     assert_eq!(time::second(instant), instant);
     assert!(!time::is_valid_zone("Mars/Olympus"));
+    // PHP's `Timezones::isValid`: `listIdentifiers(ALL_WITH_BC)`, spelled exactly, never the
+    // host's time zone database (CI runners ship it without the links; macOS adds `posixrules`).
+    for zone in [
+        "Europe/Bratislava",
+        "UTC",
+        "Europe/Kiev",
+        "US/Eastern",
+        "GMT",
+        "Factory",
+    ] {
+        assert!(time::is_valid_zone(zone), "{zone}");
+    }
+    for zone in ["posixrules", "localtime", "europe/bratislava", " UTC", "+01:00", ""] {
+        assert!(!time::is_valid_zone(zone), "{zone}");
+    }
     assert!(time::start_of_day("2027-03-28", "Europe/Bratislava").is_ok());
     assert!(time::start_of_day("not a day", "UTC").is_err());
 

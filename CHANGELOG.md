@@ -56,6 +56,10 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
   API input. A registered organizer whose row is gone or trashed no longer manages its events, and a
   venue whose owner is trashed is managed as a shared one. A trashed attendee keeps its seat: its
   ticket still checks in and `events:repair --orphans` leaves its RSVPs. Breaking for hosts.
+- Zone names are checked against PHP's lists (the toolkit's `timezone`), never the host's time zone
+  database: the builders, the config and `time::is_valid_zone` take `listIdentifiers(ALL_WITH_BC)`
+  (links such as `US/Eastern` on every machine, `posixrules` refused), and the JSON API's `timezone`
+  fields and `?tz=` take Laravel's `timezone:all` (`Europe/Kiev` is a 422 now, as in PHP).
 
 ### Fixed
 

@@ -261,6 +261,35 @@ async fn invitations_answer_by_token(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
+/// The API's `timezone:all` rule takes PHP's `listIdentifiers(ALL)`: no backward-compatible links,
+/// whatever the host's time zone database holds. The builders take `ALL_WITH_BC`.
+#[laravel::test(app = common::create)]
+async fn the_api_takes_php_canonical_zone_names_only(app: Application) -> laravel::Result<()> {
+    common::freeze(&app, None);
+    let ada = common::user("Ada").await?;
+    for (zone, status) in [
+        ("Europe/Bratislava", 201),
+        ("UTC", 201),
+        ("Europe/Kyiv", 201),
+        ("Europe/Kiev", 422),
+        ("US/Eastern", 422),
+        ("GMT", 422),
+        ("posixrules", 422),
+        ("europe/bratislava", 422),
+    ] {
+        let (answer, body) = call(
+            &app,
+            Some(&ada),
+            "POST",
+            "/api/event-venues",
+            json!({"name": "Hall", "timezone": zone}),
+        )
+        .await;
+        assert_eq!(answer, status, "{zone}: {body}");
+    }
+    Ok(())
+}
+
 #[laravel::test(app = common::create)]
 async fn venues_and_events_write_through_the_api(app: Application) -> laravel::Result<()> {
     common::freeze(&app, None);

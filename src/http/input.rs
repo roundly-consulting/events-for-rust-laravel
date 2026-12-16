@@ -47,7 +47,8 @@ pub(crate) enum Rule {
     Boolean,
     /// One of these values.
     In(&'static [&'static str]),
-    /// An IANA zone.
+    /// An IANA zone, Laravel's `timezone:all`: a name of PHP's `listIdentifiers(ALL)`, no
+    /// backward-compatible links (`Europe/Kiev`), whatever the host's time zone database holds.
     Timezone,
     /// `Y-m-d`.
     Date,
@@ -473,7 +474,7 @@ impl Input {
                 .then(|| message("boolean", field, &[])),
             Rule::In(allowed) => (!matches!(value, Some(Value::String(text)) if allowed.contains(&text.as_str())))
                 .then(|| message("in", field, &[])),
-            Rule::Timezone => (!matches!(value, Some(Value::String(text)) if crate::time::is_valid_zone(text)))
+            Rule::Timezone => (!matches!(value, Some(Value::String(text)) if package_toolkit_for_rust_laravel::timezone::is_valid(text)))
                 .then(|| message("timezone", field, &[])),
             Rule::Date => (!matches!(value, Some(Value::String(text)) if is_date(text)))
                 .then(|| message("date_format", field, &[("format", "Y-m-d")])),
