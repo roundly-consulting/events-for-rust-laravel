@@ -1,6 +1,6 @@
 [package]
 name = "events-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Real-world events for Laravel Rust: venues with near-me search, ticket types priced in Money, RSVPs with a race-free waitlist, QR check-in, invitations, iCalendar feeds and JSON-LD."
@@ -80,19 +80,19 @@ ulid-ids = [
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1" }
-crypto-for-rust-laravel = { version = "0.1" }
-geolocation-for-rust-laravel = { version = "0.1" }
-lifecycle-for-rust-laravel = { version = "0.1" }
-media-library-for-rust-laravel = { version = "0.1" }
-money-for-rust-laravel = { version = "0.1" }
-qr-for-rust-laravel = { version = "0.1" }
-query-builder-for-rust-laravel = { version = "0.1" }
-sluggable-for-rust-laravel = { version = "0.1" }
-tags-for-rust-laravel = { version = "0.1" }
-translatable-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
+enums-for-rust-laravel = { version = "0.2" }
+crypto-for-rust-laravel = { version = "0.2" }
+geolocation-for-rust-laravel = { version = "0.2" }
+lifecycle-for-rust-laravel = { version = "0.2" }
+media-library-for-rust-laravel = { version = "0.2" }
+money-for-rust-laravel = { version = "0.2" }
+qr-for-rust-laravel = { version = "0.2" }
+query-builder-for-rust-laravel = { version = "0.2" }
+sluggable-for-rust-laravel = { version = "0.2" }
+tags-for-rust-laravel = { version = "0.2" }
+translatable-for-rust-laravel = { version = "0.2" }
 futures-util = "0.3"
 hex = "0.4"
 percent-encoding = "2"
@@ -106,8 +106,8 @@ tracing = "0.1"
 url = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints.rust]

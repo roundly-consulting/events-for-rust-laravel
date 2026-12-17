@@ -28,7 +28,7 @@ and wire formats.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add events-for-rust-laravel
@@ -47,7 +47,7 @@ Host models keyed by UUID or ULID take the `uuid-keys` / `ulid-keys` feature (`E
 events keyed by UUID or ULID take `uuid-ids` / `ulid-ids` (`EVENTS_PRIMARY_KEY_TYPE`):
 
 ```toml
-events-for-rust-laravel = { version = "0.1", features = ["uuid-keys", "uuid-ids"] }
+events-for-rust-laravel = { version = "0.2", features = ["uuid-keys", "uuid-ids"] }
 ```
 
 Your app adds those crates' providers too. The crate's `sqlite`, `postgres` and

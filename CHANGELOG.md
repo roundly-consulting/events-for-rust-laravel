@@ -4,6 +4,18 @@ All notable changes to `events-for-rust-laravel` are documented in this file. Th
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`) and the 0.2 roundly crates.
+- **Breaking:** with `ulid-keys` / `ulid-ids`, `HostKey` / `EventId` are the framework's `laravel::str::Ulid`
+  (lower case, as PHP's `HasUlids` stores it) instead of the toolkit's removed `LowerUlid`. Keys still read
+  all lower or all upper case; mixed case is still refused.
+- `api_via::<U, G>()` reads run `Authenticate::via::<G>().optional()` (Laravel Rust 0.4) instead of asking the
+  guard from the handler, since 0.4's `RequestGuard::user` takes `&mut Request`. Reads still see the guard's
+  user and let guests through; with `EVENTS_ROUTES_AUTH=false` the writes do the same.
+
 ## 0.1.0 - 2026-12-16
 
 ### Added

@@ -172,26 +172,6 @@ throttle!(RsvpThrottle, rate_limit_rsvp, "events-rsvp");
 throttle!(CheckInThrottle, rate_limit_check_in, "events-check-in");
 throttle!(FeedThrottle, rate_limit_feeds, "events-feeds");
 
-/// Finds the user of a request the session doesn't know (the PHP `UseConfiguredGuard`): the
-/// request guard `api_via` named, asked on the reads too, so guests still get through.
-#[package_toolkit_for_rust_laravel::async_trait]
-trait FindsUser: Send + Sync {
-    async fn find(&self, request: &Request) -> laravel::Result<Option<ModelRef>>;
-}
-
-struct GuardUser<G>(std::marker::PhantomData<fn() -> G>);
-
-#[package_toolkit_for_rust_laravel::async_trait]
-impl<G: RequestGuard> FindsUser for GuardUser<G>
-where
-    G::User: ApiUser,
-{
-    async fn find(&self, request: &Request) -> laravel::Result<Option<ModelRef>> {
-        let guard = package_toolkit_for_rust_laravel::app::resolve::<G>().await?;
-        Ok(guard.user(request).await?.map(|user| ModelRef::of(&user)))
-    }
-}
-
 fn prefix(config: &EventsConfig) -> String {
     format!("/{}", config.prefix())
 }
@@ -215,19 +195,23 @@ pub(crate) fn register<U: ApiUser>(app: &mut Registrar, config: &EventsConfig) {
 }
 
 /// Mounts the API behind the request guard `G` (API tokens), stateless: reads see the user `G`
-/// finds; with `EVENTS_ROUTES_AUTH`, the writes run behind `Authenticate::via::<G>()`.
+/// finds and let guests through (the PHP `UseConfiguredGuard`); with `EVENTS_ROUTES_AUTH`, the
+/// writes run behind `Authenticate::via::<G>()`.
 pub(crate) fn register_via<U: ApiUser, G: RequestGuard<User = U>>(app: &mut Registrar, config: &EventsConfig) {
     app.instance(Mounted);
     let prefix = prefix(config);
     let auth = config.routes_auth;
-    app.instance_as(Arc::new(GuardUser::<G>(std::marker::PhantomData)) as Arc<dyn FindsUser>);
     app.routing().routes(move |route| {
         route.prefix(&prefix).middleware(ApiThrottle).group(|route| {
-            read_routes::<U>(route);
+            route
+                .middleware(Authenticate::via::<G>().optional())
+                .group(read_routes::<U>);
             if auth {
                 route.middleware(Authenticate::via::<G>()).group(write_routes::<U>);
             } else {
-                write_routes::<U>(route);
+                route
+                    .middleware(Authenticate::via::<G>().optional())
+                    .group(write_routes::<U>);
             }
         });
     });
@@ -341,12 +325,8 @@ struct Call {
 
 impl Call {
     async fn new<U: ApiUser>(request: &Request) -> Result<Self, Failure> {
-        let mut user = request.user::<U>().await?.map(|user| ModelRef::of(&user));
-        if user.is_none()
-            && let Ok(finder) = package_toolkit_for_rust_laravel::app::resolve::<dyn FindsUser>().await
-        {
-            user = finder.find(request).await?;
-        }
+        // Under `api_via`, the guard's `Authenticate::via` (optional on the reads) has found the user.
+        let user = request.user::<U>().await?.map(|user| ModelRef::of(&user));
         Ok(Self {
             user,
             hosts: Hosts::current().await,

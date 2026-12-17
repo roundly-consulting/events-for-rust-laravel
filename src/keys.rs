@@ -28,7 +28,7 @@ pub type HostKey = i64;
 /// A host model's key (the `ulid-keys` feature): bound, printed and serialized lower case, as
 /// PHP's `HasUlids` stores it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// A host model's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -40,7 +40,7 @@ pub type EventId = i64;
 /// An event's key (the `ulid-ids` feature): bound, printed and serialized lower case, as PHP's
 /// `HasUlids` stores it.
 #[cfg(feature = "ulid-ids")]
-pub type EventId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type EventId = laravel::str::Ulid;
 /// An event's key (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type EventId = laravel::str::Uuid;
@@ -162,7 +162,7 @@ pub(crate) fn placeholder_host() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        HostKey::generate()
+        laravel::str::ulid()
     }
     #[cfg(feature = "uuid-keys")]
     {

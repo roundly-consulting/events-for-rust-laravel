@@ -416,3 +416,60 @@ async fn feeds_are_throttled(app: Application) -> laravel::Result<()> {
     assert_eq!(statuses, [200, 200, 429]);
     Ok(())
 }
+
+/// A stateless guard: the `x-user` header names the user.
+struct HeaderKeys;
+
+impl laravel::auth::RequestGuard for HeaderKeys {
+    type User = User;
+
+    async fn user(&self, request: &mut laravel::http::Request) -> laravel::Result<Option<User>> {
+        let Some(id) = request.header("x-user").and_then(|id| id.parse::<i64>().ok()) else {
+            return Ok(None);
+        };
+        User::query().filter(User::id.eq(id)).first().await
+    }
+}
+
+fn behind_a_request_guard() -> Application {
+    common::configure_with(common::provider().api_via::<User, HeaderKeys>(), &[])
+        .with_services(|app| {
+            app.instance(HeaderKeys);
+        })
+        .create()
+}
+
+// `api_via`: the reads see the user the guard finds and let guests through (PHP's
+// `UseConfiguredGuard`); the writes need the guard's user.
+#[laravel::test(app = behind_a_request_guard)]
+async fn a_request_guard_finds_the_user_on_reads_and_writes(app: Application) -> laravel::Result<()> {
+    let ada = common::user("Ada").await?;
+    let venue = common::venue(&ada).await?;
+    let mine = |user: Option<&User>| {
+        let request = app.get("/api/event-venues?mine=1").header("accept", "application/json");
+        match user {
+            Some(user) => request.header("x-user", user.id.to_string()),
+            None => request,
+        }
+    };
+    let response = mine(Some(&ada)).await;
+    assert_eq!(response.status().as_u16(), 200, "{}", common::body(&response));
+    let ids: Vec<Value> = common::body(&response)["data"]
+        .as_array()
+        .map_or_else(Vec::new, |rows| rows.iter().map(|row| row["id"].clone()).collect());
+    assert_eq!(ids, [json!(venue.id)]);
+    let guest = mine(None).await;
+    assert_eq!(guest.status().as_u16(), 200);
+    assert_eq!(common::body(&guest)["data"], json!([]));
+
+    let path = format!("/api/event-venues/{}", venue.id);
+    let refused = app.delete(&path).header("accept", "application/json").await;
+    assert_eq!(refused.status().as_u16(), 401);
+    let deleted = app
+        .delete(&path)
+        .header("accept", "application/json")
+        .header("x-user", ada.id.to_string())
+        .await;
+    assert_eq!(deleted.status().as_u16(), 204);
+    Ok(())
+}
