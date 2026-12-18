@@ -118,6 +118,10 @@ pub fn on_sqlite() -> bool {
     std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite")
 }
 
+pub fn on_mysql() -> bool {
+    std::env::var("DB_CONNECTION").is_ok_and(|connection| connection == "mysql")
+}
+
 pub fn provider() -> EventsServiceProvider {
     EventsServiceProvider::new()
         .organizer::<User>("user")

@@ -686,17 +686,21 @@ async fn an_invitation_expires_at_the_start_unless_postponed(app: Application) -
 
 #[laravel::test(app = common::create)]
 async fn a_radius_holding_more_venues_than_the_driver_binds_still_answers(app: Application) -> laravel::Result<()> {
-    // Past each driver's parameter limit: SQLite 32,766, PostgreSQL 65,535.
-    let (count, name) = if common::on_sqlite() {
-        (33_000, "'{\"en\":\"Hall\"}'")
+    // Past each driver's parameter limit: SQLite 32,766, PostgreSQL and MySQL 65,535.
+    let sql = if common::on_sqlite() {
+        venues_sql(33_000, "'{\"en\":\"Hall\"}'")
+    } else if common::on_mysql() {
+        // MySQL caps recursive CTEs at 1,000 levels and reads `||` as OR: five digit tables instead.
+        "insert into event_venues (name, slug, latitude, longitude, timezone) \
+         with d(x) as (select 0 union all select 1 union all select 2 union all select 3 union all select 4 \
+         union all select 5 union all select 6 union all select 7 union all select 8 union all select 9) \
+         select cast('{\"en\":\"Hall\"}' as json), concat('hall-', n.i), 48.14, 17.10, 'UTC' \
+         from (select a.x + 10 * b.x + 100 * c.x + 1000 * e.x + 10000 * f.x + 1 as i \
+         from d a cross join d b cross join d c cross join d e cross join d f) n where n.i <= 66000"
+            .to_owned()
     } else {
-        (66_000, "cast('{\"en\":\"Hall\"}' as json)")
+        venues_sql(66_000, "cast('{\"en\":\"Hall\"}' as json)")
     };
-    let sql = format!(
-        "with recursive n(i) as (select 1 union all select i + 1 from n where i < {count}) \
-         insert into event_venues (name, slug, latitude, longitude, timezone) \
-         select {name}, 'hall-' || i, 48.14, 17.10, 'UTC' from n"
-    );
     laravel::db::default_connection()?
         .query(laravel::db::AssertSqlSafe(sql))
         .statement()
@@ -704,4 +708,13 @@ async fn a_radius_holding_more_venues_than_the_driver_binds_still_answers(app: A
     let (status, body) = call(&app, None, "GET", "/api/events?filter[near]=48.14,17.10,1", Value::Null).await;
     assert_eq!((status, &body["total"]), (200, &json!(0)), "{body}");
     Ok(())
+}
+
+/// `count` venues named `name`, from a recursive CTE (SQLite and PostgreSQL).
+fn venues_sql(count: u32, name: &str) -> String {
+    format!(
+        "with recursive n(i) as (select 1 union all select i + 1 from n where i < {count}) \
+         insert into event_venues (name, slug, latitude, longitude, timezone) \
+         select {name}, 'hall-' || i, 48.14, 17.10, 'UTC' from n"
+    )
 }
